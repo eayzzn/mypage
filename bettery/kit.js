@@ -174,18 +174,17 @@
   // The viewBox is widened on the left so the battery body, not body + tip, sits in the middle.
   const TIPS = { tray: { x: 27.5, y: 9, w: 1.75, h: 4, r: 1.1 }, hero: { x: 26.75, y: 8.5, w: 1.75, h: 5, r: 0.95 } };
   const tipD = ({ x, y, w, h, r }) => `M${x} ${y}H${x + w - r}A${r} ${r} 0 0 1 ${x + w} ${y + r}V${y + h - r}A${r} ${r} 0 0 1 ${x + w - r} ${y + h}H${x}Z`;
-  const fromState = (s, tray) => Object.assign(
-    { level: s.level, charging: s.source === 'charging', low: s.mode === 'lowPower' },
-    tray ? { style: s.iconStyle, anim: s.chargeAnim } : {});
+  // Both variants follow the menu bar settings, like DynamicBatteryIconView does.
+  const fromState = s => ({ level: s.level, charging: s.source === 'charging', low: s.mode === 'lowPower', style: s.iconStyle, anim: s.chargeAnim });
   let gid = 0;
 
   function Glyph(host, opts) {
     const o = this.o = Object.assign({
       level: 76, charging: false, low: false, style: 'level', anim: 'bounce',
-      number: true, variant: 'tray', crop: false, follow: false,
+      number: true, variant: 'tray', crop: false, follow: false, still: false,
     }, opts);
     const tray = o.variant !== 'hero';
-    if (o.follow) Object.assign(o, fromState(BK.store.get(), tray));
+    if (o.follow) Object.assign(o, fromState(BK.store.get()));
     const n = ++gid, tip = TIPS[tray ? 'tray' : 'hero'], half = tip.x + tip.w - 13.5;
     const vb = o.crop ? `${13.5 - half} 4.5 ${half * 2} 13` : `${13.5 - half} 0 ${half * 2} 22`;
     host.innerHTML = `<svg class="bk-glyph" viewBox="${vb}" shape-rendering="geometricPrecision" role="img">
@@ -199,7 +198,7 @@
     const q = s => host.querySelector(s);
     this.svg = q('svg'); this.trk = q('.trk'); this.fa = q('.fa'); this.fb = q('.fb'); this.shc = q('.shc'); this.sh = q('.sh'); this.num = q('.num');
     this.tray = tray; this.sweep = null; this.seen = false;
-    if (o.follow) this.unsub = BK.store.subscribe(s => this.set(fromState(s, this.tray)));
+    if (o.follow) this.unsub = BK.store.subscribe(s => this.set(fromState(s)));
     movers.add(this); kick();
   }
   // Removed once it was in the page and has left it; a glyph built off-page keeps working.
@@ -212,7 +211,7 @@
     const o = this.o, was = o.charging;
     Object.assign(o, p);
     // Plug in / unplug: colour sweep across the fill, tray only, not in Low Power Mode (AppDelegate.startAnimation).
-    if (this.tray && p.charging !== undefined && p.charging !== was && !o.low && !reduced.matches) this.sweep = { t0: performance.now(), on: o.charging };
+    if (this.tray && p.charging !== undefined && p.charging !== was && !o.low && !o.still && !reduced.matches) this.sweep = { t0: performance.now(), on: o.charging };
     kick();
   };
   // Low Power beats critical, critical beats charging.
@@ -224,7 +223,8 @@
     return G.fill;
   };
   Glyph.prototype.draw = function (now) {
-    const o = this.o, still = reduced.matches, solid = o.style === 'filled';
+    // still: Swift's animationEnabled: false; colours and level still update.
+    const o = this.o, still = o.still || reduced.matches, solid = o.style === 'filled';
     let live = false, level = o.level;
     // ChargingAnimationClock: shared 3 s phase from the current level up to 100. The tray renders whole percents.
     if (o.charging && o.anim !== 'off' && o.level < 100 && !solid && !still && !this.sweep) {

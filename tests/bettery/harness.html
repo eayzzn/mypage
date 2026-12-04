@@ -61,6 +61,15 @@
       <button type="button" data-mode="lowPower"></button>
       <button type="button" data-mode="highPower"></button>
     </div>
+    <div class="bar"><b>iconStyle</b>
+      <button type="button" data-set="iconStyle" data-val="level"></button>
+      <button type="button" data-set="iconStyle" data-val="filled"></button>
+    </div>
+    <div class="bar"><b>chargeAnim</b>
+      <button type="button" data-set="chargeAnim" data-val="off"></button>
+      <button type="button" data-set="chargeAnim" data-val="bounce"></button>
+      <button type="button" data-set="chargeAnim" data-val="refill"></button>
+    </div>
     <div class="bar"><b data-i18n="lang">Sprache</b>
       <button type="button" data-lang="de">DE</button>
       <button type="button" data-lang="en">EN</button>
@@ -117,6 +126,7 @@
     ['tray, follow, crop', { variant: 'tray', follow: true, crop: true }, 72],
     ['hero, follow', { variant: 'hero', follow: true, number: false }, 160],
     ['hero, follow, number', { variant: 'hero', follow: true }, 160],
+    ['hero, follow, still', { variant: 'hero', number: false, follow: true, still: true }, 160],
   ];
   $('#follow').innerHTML = follow.map(([c, , w], i) => `<figure><div id="f${i}" style="width:${w}px"></div><figcaption>${c}</figcaption></figure>`).join('');
   follow.forEach(([, o], i) => BK.glyph($('#f' + i), o));
@@ -144,15 +154,20 @@
     document.querySelectorAll('[data-mode]').forEach(b => {
       b.textContent = BK.app({ automatic: 'mode_automatic', lowPower: 'mode_low_power', highPower: 'mode_high_power' }[b.dataset.mode]);
     });
+    document.querySelectorAll('[data-set]').forEach(b => {
+      b.textContent = BK.app({ level: 'tray_icon_level', filled: 'tray_icon_filled', off: 'charging_anim_off', bounce: 'charging_anim_bounce', refill: 'charging_anim_refill' }[b.dataset.val]);
+    });
   };
   const pressed = s => {
     const scen = BK.currentScenario();
     document.querySelectorAll('[data-scenario]').forEach(b => b.setAttribute('aria-pressed', String(b.dataset.scenario === scen)));
     document.querySelectorAll('[data-mode]').forEach(b => b.setAttribute('aria-pressed', String(b.dataset.mode === s.mode)));
+    document.querySelectorAll('[data-set]').forEach(b => b.setAttribute('aria-pressed', String(s[b.dataset.set] === b.dataset.val)));
   };
   document.addEventListener('click', e => {
     const sc = e.target.closest('[data-scenario]'); if (sc) BK.scenario(sc.dataset.scenario);
     const md = e.target.closest('[data-mode]'); if (md) BK.store.set({ mode: md.dataset.mode });
+    const st = e.target.closest('[data-set]'); if (st) BK.store.set({ [st.dataset.set]: st.dataset.val });
   });
   let langEvents = 0;
   document.addEventListener('bk-lang', e => { langEvents++; $('#lang-log').textContent = `bk-lang → ${e.detail} (${langEvents})`; labels(); });

@@ -63,6 +63,17 @@
   .side{flex:1 1 360px;min-width:0;max-width:520px;display:flex;flex-direction:column;gap:16px}
   .side .bk-tiles{grid-template-columns:repeat(3,1fr)}
   #pop-log{font:12px ui-monospace,Menlo,monospace;color:rgba(255,255,255,.62)}
+  /* settings window and banners on a desk wallpaper */
+  .desk-wide{width:100%;height:auto;min-height:0;padding:44px 24px 32px;display:flex;justify-content:center}
+  .desk-wide .desk-word{top:auto;bottom:40px;font-size:160px}
+  .desk-wide .desk-stripes{right:6%;top:40px;height:520px}
+  .desk-wide .desk-tray{right:16px;left:auto;transform:none}
+  .set-host{position:relative;width:100%;max-width:760px;display:flex;justify-content:center}
+  .ban-desk{width:440px;height:auto;padding:44px 16px 24px;display:flex;flex-direction:column;align-items:flex-end;gap:10px}
+  .pickers{display:grid;grid-template-columns:repeat(auto-fit,minmax(260px,1fr));gap:16px;margin-top:16px}
+  .pickers h3{font:600 12px/15px -apple-system,system-ui,sans-serif;color:rgba(255,255,255,.62);margin:0 0 8px}
+  .set-bar{margin-bottom:12px}
+  @media (max-width:600px){.desk-wide{padding:40px 8px 16px}.ban-desk{padding:40px 8px 16px;align-items:stretch}}
 </style>
 </head>
 <body>
@@ -120,7 +131,7 @@
 <script src="../../bettery/logic.js"></script>
 <script src="../../bettery/kit.js"></script>
 <script src="../../bettery/popup.js"></script>
-<!-- Later tasks add: <script src="../../bettery/settings.js"></script> -->
+<script src="../../bettery/settings.js"></script>
 <script>
 (function () {
   'use strict';
@@ -234,9 +245,31 @@
     pressed(BK.store.get());
   }
 
-  // later building blocks, only when present
-  if (BK.settings) BK.settings($('#settings-slot'));
-  if (BK.banner) ['low', 'critical', 'limit'].forEach(kind => { const d = document.createElement('div'); $('#banner-slot').appendChild(d); BK.banner(d, kind); });
+  // settings window on a desk, the three tile pickers on their own, and the banners
+  if (BK.settings) {
+    const slot = $('#settings-slot');
+    slot.innerHTML = `
+      <div class="bar set-bar"><b>selectTab</b>
+        ${['general', 'appearance', 'battery', 'advanced', 'about'].map(id => `<button type="button" data-tab-go="${id}">${id}</button>`).join('')}
+      </div>
+      <div class="desk desk-wide"><div class="desk-bar">Bettery</div><div class="desk-tray" id="set-tray"></div>
+        <div class="desk-stripes"></div><div class="desk-word">Bettery</div><div class="set-host" id="set-host"></div></div>
+      <div class="pickers">
+        <div><h3>popupStyle</h3><div id="tp-popupStyle"></div></div>
+        <div><h3>iconStyle</h3><div id="tp-iconStyle"></div></div>
+        <div><h3>chargeAnim</h3><div id="tp-chargeAnim"></div></div>
+      </div>`;
+    BK.glyph($('#set-tray'), { variant: 'tray', follow: true });
+    const win = BK.settings($('#set-host'));
+    slot.addEventListener('click', e => { const b = e.target.closest('[data-tab-go]'); if (b) win.selectTab(b.dataset.tabGo); });
+    ['popupStyle', 'iconStyle', 'chargeAnim'].forEach(k => BK.tilePicker($('#tp-' + k), k));
+    window.SET = win;
+  }
+  if (BK.banner) {
+    const slot = $('#banner-slot');
+    slot.innerHTML = '<div class="desk ban-desk" id="ban-desk"><div class="desk-bar">Bettery</div><div class="desk-stripes"></div><div class="desk-word">Bettery</div></div>';
+    ['low', 'critical', 'limit'].forEach(kind => { const d = document.createElement('div'); d.style.cssText = 'position:relative;width:100%;max-width:360px'; $('#ban-desk').appendChild(d); BK.banner(d, kind); });
+  }
 })();
 </script>
 </body>

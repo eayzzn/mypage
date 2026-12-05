@@ -92,6 +92,40 @@ test('scenarios and derived times', () => {
   assert.equal(L.derive(S({ level: 80 })).toFullMin, 0);
 });
 
+test('limit change re-applies the scenario', () => {
+  const apply = (p, limit) => { const s = S(p), next = Object.assign({}, s, L.withLimit(s, limit)); return Object.assign(next, L.derive(next)); };
+  const line = s => L.statusLine(L.status(s), 'de');
+  // charging at 91 %, limit 95 -> 80: charges towards 80, not "Berechne …" above it
+  const ch = apply({ source: 'charging', level: 91, baseLevel: 91, limit: 95 }, 80);
+  assert.deepEqual([ch.source, ch.level, ch.limit], ['charging', 76, 80]);
+  assert.equal(line(ch), 'Lädt · voll in 0:05 h');
+  // plugged at 80 %, limit 80 -> 95: held at the new limit
+  const pl = apply({ source: 'plugged', level: 80, limit: 80 }, 95);
+  assert.deepEqual([pl.source, pl.level], ['plugged', 95]);
+  assert.equal(L.status(pl).detail.kind, 'heldAt');
+  assert.equal(line(pl), `Am Netzteil · Gehalten bei 95${NB}%`);
+  // plugged at 100 % (limit off), limit -> 80: held at 80, not "Voll geladen"
+  const full = apply({ source: 'plugged', level: 100, limit: 100 }, 80);
+  assert.deepEqual([full.source, full.level], ['plugged', 80]);
+  assert.equal(line(full), `Am Netzteil · Gehalten bei 80${NB}%`);
+  // on battery and almost empty the level stays
+  assert.deepEqual(L.withLimit(S({ source: 'battery', level: 76 }), 95), { limit: 95 });
+  assert.deepEqual(L.withLimit(S({ source: 'battery', level: 12 }), 85), { limit: 85 });
+  assert.equal(L.scenarioOf(S({ source: 'battery', level: 12 })), 'low');
+  assert.equal(L.scenarioOf(S({ source: 'battery', level: 76 })), 'battery');
+  assert.equal(L.scenarioOf(S({ source: 'plugged' })), 'plugged');
+});
+
+test('accent tint', () => {
+  // the three accents with a colour; plugged in and none keep the secondary text colour
+  assert.deepEqual(['lowPower', 'critical', 'charging', 'pluggedIn', 'none'].map(L.accentTint),
+    ['#ffd60a', '#ff453a', '#30d158', null, null]);
+  assert.equal(L.accentTint(L.status(S({ mode: 'lowPower', level: 12, source: 'charging' })).accent), '#ffd60a');
+  assert.equal(L.accentTint(L.status(S({ level: 12 })).accent), '#ff453a');
+  assert.equal(L.accentTint(L.status(S({ source: 'charging' })).accent), '#30d158');
+  assert.equal(L.accentTint(L.status(S({ source: 'plugged' })).accent), null);
+});
+
 test('initial state stays in range', () => {
   for (const r of [0, 0.25, 0.5, 0.75, 0.999]) {
     const s = L.initialState(() => r);

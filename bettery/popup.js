@@ -1,4 +1,4 @@
-/* Bettery popup: speech bubble on Liquid Glass with toolbar, hero, energy mode picker and metric
+/* Bettery popup: speech bubble made of glass with toolbar, hero, energy mode picker and metric
    tiles. Rebuilt from APP/Views/Panel/* and APP/Views/DesignSystem/Components/{MetricTile,
    SegmentedModePicker,CircleIconButton,CardBackground}.swift. Dark only.
    Needs logic.js and kit.js loaded first. */

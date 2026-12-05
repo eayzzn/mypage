@@ -13,8 +13,8 @@
 <meta property="og:description" content="Bettery zeigt Ladestand, Verbrauch, Zustand und Ladelimit direkt in der Menüleiste deines Macs. Mit Energiemodus-Wechsel und Mitteilungen. Bald verfügbar für macOS.">
 <link rel="icon" href="favicon.svg" type="image/svg+xml">
 <link rel="stylesheet" href="site.css?v=4">
-<!-- Without scripts there is no popup: hide its controls and the room it would take. -->
-<noscript><style>.needs-js{display:none!important}.hero{--pop-room:24px}</style></noscript>
+<!-- Without scripts there is no popup: hide its controls and the room it would take, and give the bar its surface. -->
+<noscript><style>.needs-js{display:none!important}.menubar::before{opacity:1}@media (max-width:899px){.hero{--pop-room:24px}}</style></noscript>
 </head>
 <body>
 
@@ -70,7 +70,8 @@
           <p data-i18n="mb_p">Die Zahl im Akku-Symbol ist dein Ladestand. Die Farbe sagt dir den Rest: Grün lädt, Gelb spart Strom, Rot heißt 20 % oder weniger.</p>
         </div>
         <div class="demo" id="demo-menubar"></div>
-        <p class="small" data-i18n="mb_tip">Apples eigenes Batteriesymbol blendest du in den Systemeinstellungen aus. Bettery bringt dich mit einem Klick dorthin.</p>
+        <div class="demo pickers" id="demo-pickers"></div>
+        <p class="small tip" data-i18n="mb_tip">Apples eigenes Batteriesymbol blendest du in den Systemeinstellungen aus. Bettery bringt dich mit einem Klick dorthin.</p>
       </div>
     </div>
   </section>
@@ -83,15 +84,17 @@
           <p data-i18n="pp_p">Solange das Popup offen ist, liest Bettery alle 2,5 Sekunden neu aus. Ohne Terminal, ohne Systembericht.</p>
         </div>
         <ul class="tile-grid">
-          <li class="tile-card"><p data-i18n="pp_t1">Im Akkubetrieb die Restlaufzeit. Am Netzteil zeigt diese Kachel die Ladeleistung oder das Netzteil.</p></li>
-          <li class="tile-card"><p data-i18n="pp_t2">Was dein Mac gerade zieht, in Watt.</p></li>
-          <li class="tile-card"><p data-i18n="pp_t3">Wie viel Kapazität dein Akku im Vergleich zu neu noch hat.</p></li>
-          <li class="tile-card"><p data-i18n="pp_t4">Vollständige Ladezyklen seit dem ersten Tag.</p></li>
-          <li class="tile-card"><p data-i18n="pp_t5">Direkt aus dem Akku gelesen.</p></li>
-          <li class="tile-card"><p data-i18n="pp_t6">Bis wohin dein Mac lädt: 80 bis 100 %, in 5er-Schritten.</p></li>
+          <li class="tile-card"><div class="tile-live"></div><p data-i18n="pp_t1">Im Akkubetrieb die Restlaufzeit. Am Netzteil zeigt diese Kachel die Ladeleistung oder das Netzteil.</p></li>
+          <li class="tile-card"><div class="tile-live"></div><p data-i18n="pp_t2">Was dein Mac gerade zieht, in Watt.</p></li>
+          <li class="tile-card"><div class="tile-live"></div><p data-i18n="pp_t3">Wie viel Kapazität dein Akku im Vergleich zu neu noch hat.</p></li>
+          <li class="tile-card"><div class="tile-live"></div><p data-i18n="pp_t4">Vollständige Ladezyklen seit dem ersten Tag.</p></li>
+          <li class="tile-card"><div class="tile-live"></div><p data-i18n="pp_t5">Direkt aus dem Akku gelesen.</p></li>
+          <li class="tile-card"><div class="tile-live"></div><p data-i18n="pp_t6">Bis wohin dein Mac lädt: 80 bis 100 %, in 5er-Schritten.</p></li>
         </ul>
-        <h3 data-i18n="pp_status_h">Die Statuszeile sagt nur, was keine Kachel zeigt.</h3>
-        <div class="demo" id="demo-popup"></div>
+        <div class="status">
+          <h3 data-i18n="pp_status_h">Die Statuszeile sagt nur, was keine Kachel zeigt.</h3>
+          <div class="demo" id="demo-popup"></div>
+        </div>
         <p class="small foot" data-i18n="pp_foot">Beispielwerte. Bettery zeigt die Werte deines Macs.</p>
       </div>
     </div>
@@ -104,10 +107,13 @@
           <h2 data-i18n="en_h">Energiemodus wechseln. Ohne Systemeinstellungen.</h2>
           <p data-i18n="en_p">Automatisch, Stromsparen oder Hohe Leistung: Ein Klick im Popup genügt. Hohe Leistung erscheint nur auf Macs, die den Modus unterstützen.</p>
         </div>
-        <div class="demo" id="demo-energy"></div>
-        <div class="tile-card">
-          <h3 data-i18n="en_note_h">Einmal einrichten, nie wieder Passwort.</h3>
-          <p data-i18n="en_note_p">Bettery fragt ein einziges Mal nach Administratorrechten und beschränkt sie auf die Befehle für den Energiemodus.</p>
+        <div class="demo energy-demo" id="demo-energy"></div>
+        <div class="tile-card note">
+          <span class="sym sym--orange" data-sym="lock" aria-hidden="true"></span>
+          <div>
+            <h3 data-i18n="en_note_h">Einmal einrichten, nie wieder Passwort.</h3>
+            <p data-i18n="en_note_p">Bettery fragt ein einziges Mal nach Administratorrechten und beschränkt sie auf die Befehle für den Energiemodus.</p>
+          </div>
         </div>
       </div>
     </div>
@@ -124,6 +130,7 @@
             <li data-i18n="no_l2">Bei 10 % kommt eine zweite, dringende Warnung mit Ton.</li>
             <li data-i18n="no_l3">Jede Meldung kommt pro Lade- oder Entladevorgang nur einmal.</li>
           </ul>
+          <div class="demo field" id="demo-threshold"></div>
         </div>
         <div class="demo" id="demo-notifications"></div>
       </div>
@@ -149,15 +156,14 @@
         <div class="sheet-text">
           <h2 data-i18n="sm_h">Und die kleinen Dinge.</h2>
         </div>
-        <ul class="tile-grid">
-          <li class="tile-card"><h3 data-i18n="sm1_h">Startet mit deinem Mac</h3><p data-i18n="sm1_p">Bei der Anmeldung öffnen: einmal einschalten und vergessen.</p></li>
-          <li class="tile-card"><h3 data-i18n="sm2_h">Deutsch und Englisch</h3><p data-i18n="sm2_p">Umschaltbar in den Einstellungen.</p></li>
-          <li class="tile-card"><h3 data-i18n="sm3_h">Kein Dock-Icon</h3><p data-i18n="sm3_p">Bettery bleibt in der Menüleiste und nimmt im Dock keinen Platz weg.</p></li>
-          <li class="tile-card"><h3 data-i18n="sm4_h">In fünf Schritten eingerichtet</h3><p data-i18n="sm4_p">Ein kurzes Onboarding beim ersten Start, danach läuft alles.</p></li>
-          <li class="tile-card"><h3 data-i18n="sm5_h">Bleibt offen, wenn du willst</h3><p data-i18n="sm5_p">Esc oder ein Klick daneben schließt das Popup. Auf Wunsch bleibt es stehen.</p></li>
-          <li class="tile-card"><h3 data-i18n="sm6_h">Drei Popup-Stile</h3><p data-i18n="sm6_p">Glas, Klar oder Klassisch ohne Transparenz.</p></li>
+        <ul class="extras">
+          <li><span class="sym sym--green" data-sym="loginarrow" aria-hidden="true"></span><h3 data-i18n="sm1_h">Startet mit deinem Mac</h3><p data-i18n="sm1_p">Bei der Anmeldung öffnen: einmal einschalten und vergessen.</p></li>
+          <li><span class="sym sym--blue" data-sym="globe" aria-hidden="true"></span><h3 data-i18n="sm2_h">Deutsch und Englisch</h3><p data-i18n="sm2_p">Umschaltbar in den Einstellungen.</p></li>
+          <li><span class="sym sym--gray" data-sym="dock" aria-hidden="true"></span><h3 data-i18n="sm3_h">Kein Dock-Icon</h3><p data-i18n="sm3_p">Bettery bleibt in der Menüleiste und nimmt im Dock keinen Platz weg.</p></li>
+          <li><span class="sym sym--purple" data-sym="sparkles" aria-hidden="true"></span><h3 data-i18n="sm4_h">In fünf Schritten eingerichtet</h3><p data-i18n="sm4_p">Ein kurzes Onboarding beim ersten Start, danach läuft alles.</p></li>
+          <li><span class="sym sym--orange" data-sym="pin" aria-hidden="true"></span><h3 data-i18n="sm5_h">Bleibt offen, wenn du willst</h3><p data-i18n="sm5_p">Esc oder ein Klick daneben schließt das Popup. Auf Wunsch bleibt es stehen.</p></li>
+          <li><span class="sym sym--teal" data-sym="layers" aria-hidden="true"></span><h3 data-i18n="sm6_h">Drei Popup-Stile</h3><p data-i18n="sm6_p">Glas, Klar oder Klassisch ohne Transparenz.</p></li>
         </ul>
-        <div class="demo" id="demo-more"></div>
       </div>
     </div>
   </section>
@@ -176,7 +182,7 @@
 <footer class="footer">
   <div class="wrap footer-row">
     <p data-i18n="by">Ein Projekt von <a href="../">eayzzn</a></p>
-    <p class="footer-links"><a href="../impressum.html" data-i18n="imprint">Impressum</a><a href="../datenschutz.html" data-i18n="privacy">Datenschutz</a></p>
+    <nav class="footer-links" aria-label="Rechtliches" data-i18n-aria="legal_aria"><a href="../impressum.html" data-i18n="imprint">Impressum</a><a href="../datenschutz.html" data-i18n="privacy">Datenschutz</a></nav>
   </div>
 </footer>
 

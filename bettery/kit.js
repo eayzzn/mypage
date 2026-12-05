@@ -243,7 +243,7 @@
     let sw = this.sweep;
     if (sw && (o.low || still)) sw = this.sweep = null;
     if (sw) {
-      const pr = (now - sw.t0) / 300;
+      const pr = Math.max(0, (now - sw.t0) / 300);   // a frame can be stamped before set() ran
       if (pr >= 1) sw = this.sweep = null; else {
         live = true;
         // charging: green grows from the left; unplugging: green shrinks back to the left

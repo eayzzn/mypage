@@ -1,5 +1,5 @@
-/* Bettery page: copy (DE/EN), menu bar, hero popup, scenarios and live values.
-   Needs logic.js, kit.js and popup.js loaded first. */
+/* Bettery page: copy (DE/EN), menu bar, hero popup, scenarios, live values and the demos in the
+   sections. Needs logic.js, kit.js, popup.js and settings.js loaded first. */
 (function () {
   'use strict';
 
@@ -16,6 +16,7 @@
       nav_settings: 'Einstellungen',
       nav_aria: 'Abschnitte',
       lang_aria: 'Sprache',
+      legal_aria: 'Rechtliches',
       // copy deck, spec section 8
       _title: 'Bettery – Dein Akku. In deiner Menüleiste.',
       _desc: 'Bettery zeigt Ladestand, Verbrauch, Zustand und Ladelimit direkt in der Menüleiste deines Macs. Mit Energiemodus-Wechsel und Mitteilungen. Bald verfügbar für macOS.',
@@ -84,6 +85,7 @@
       nav_settings: 'Settings',
       nav_aria: 'Sections',
       lang_aria: 'Language',
+      legal_aria: 'Legal',
       // copy deck, spec section 8
       _title: 'Bettery – Your battery. In your menu bar.',
       _desc: 'Bettery shows charge, power draw, health and charge limit right in your Mac\'s menu bar. With energy mode switching and notifications. Coming soon for macOS.',
@@ -187,7 +189,9 @@
     onQuit: () => setOpen(false),   // the page cannot quit, so the popup closes
   });
 
+  let staged = true;   // the opening on page load is still to come; any open or close before it cancels it
   function setOpen(next, animate) {
+    staged = false;
     const hadFocus = pop.el.contains(document.activeElement);
     pop.setOpen(next, animate);
     tray.setAttribute('aria-expanded', String(next));
@@ -222,7 +226,8 @@
     if (scrollY < 2) { open(); return; }
     let timer = 0;
     const arrived = () => { if (scrollY < 2) finish(); };
-    const finish = () => { removeEventListener('scroll', arrived); clearTimeout(timer); open(); };
+    // The timer covers a scroll that never reports the top; it opens nothing the visitor scrolled away from.
+    const finish = () => { removeEventListener('scroll', arrived); clearTimeout(timer); if (scrollY < 2 || popupInView()) open(); };
     addEventListener('scroll', arrived, { passive: true });
     timer = setTimeout(finish, 1500);
     scrollTo({ top: 0, behavior: smooth() });
@@ -238,7 +243,9 @@
     setOpen(false);
   });
   document.addEventListener('keydown', e => {
-    if (e.key === 'Escape' && pop.isOpen() && popupInView() && !BK.store.get().keepOpen) setOpen(false);
+    if (e.key !== 'Escape' || !pop.isOpen() || BK.store.get().keepOpen) return;
+    // also when the popup has scrolled out of view but still holds the focus
+    if (popupInView() || pop.el.contains(document.activeElement)) setOpen(false);
   });
 
   /* ---------- scenarios ---------- */
@@ -274,6 +281,96 @@
     if (!pop.isOpen() || !heroVisible || document.hidden || BK.reduced.matches) return;
     BK.store.set(L.tick(BK.store.get(), Math.random));
   }, 2500);
+
+  /* ---------- sections: every demo is built once and then updated in place ---------- */
+  const all = s => [...document.querySelectorAll(s)];
+  // App strings outside the kit's own components
+  const drawAppText = () => all('[data-app]').forEach(el => { el.textContent = BK.app(el.dataset.app); });
+  all('[data-sym]').forEach(el => { el.innerHTML = BK.icon(el.dataset.sym); });
+
+  // Menu bar: three fixed states of the icon. They follow the icon settings, not the scenario.
+  const STATES = [
+    { key: 'mb_s1', level: 58, charging: true, low: false },
+    { key: 'mb_s2', level: 46, charging: false, low: true },
+    { key: 'mb_s3', level: 12, charging: false, low: false },
+  ];
+  const iconSettings = s => ({ style: s.iconStyle, anim: s.chargeAnim });
+  $('#demo-menubar').innerHTML = '<div class="states">' + STATES.map(st =>
+    `<figure class="state"><div class="state-glyph"></div><figcaption data-i18n="${st.key}">${BK.t(st.key)}</figcaption></figure>`).join('') + '</div>';
+  const stateGlyphs = all('.state-glyph').map((el, i) => BK.glyph(el, Object.assign({
+    variant: 'tray', level: STATES[i].level, charging: STATES[i].charging, low: STATES[i].low,
+  }, iconSettings(BK.store.get()))));
+
+  $('#demo-pickers').innerHTML =
+    '<div class="picker"><h3 data-app="section_menubar_icon"></h3><div class="picker-host" data-pick="iconStyle"></div></div>' +
+    '<div class="picker"><h3 data-app="section_charging_animation"></h3><div class="picker-host" data-pick="chargeAnim"></div>' +
+    '<p class="small" data-app="charging_anim_footer"></p></div>';
+  all('[data-pick]').forEach(el => BK.tilePicker(el, el.dataset.pick));
+
+  // Popup: the six tiles with the values of the shared state. Each block is replaced as a whole.
+  const tileHosts = all('#popup .tile-live'), tileDrawn = [];
+  function drawTiles() {
+    L.tiles(BK.store.get(), BK.lang).forEach((tile, i) => {
+      const html = BK.tileHTML(tile);
+      if (tileDrawn[i] !== html) tileHosts[i].innerHTML = tileDrawn[i] = html;
+    });
+  }
+
+  // Four example status lines from fixed states; the one the popup shows right now is marked.
+  const EXAMPLES = [
+    { source: 'battery', level: 64, limit: 80, toEmptyMin: 410 },
+    { source: 'charging', level: 45, limit: 80, toFullMin: 42 },
+    { source: 'plugged', level: 80, limit: 80 },
+    { source: 'plugged', level: 100, limit: 100 },
+  ].map(s => L.status(Object.assign({ mode: 'automatic' }, s)));
+  // On battery and while charging the line has one form; plugged in it depends on the detail.
+  const statusKind = st => (st.powerState === 'pluggedIn' ? st.detail.kind : st.powerState);
+  $('#demo-popup').innerHTML = '<ul class="status-list">' + EXAMPLES.map(st => {
+    const sym = L.accentSymbol(st.accent), tint = L.accentTint(st.accent);
+    return '<li>' + (sym ? `<span class="status-sym"${tint ? ` style="color:${tint}"` : ''} aria-hidden="true">${BK.icon(sym)}</span>` : '') +
+      '<span class="status-text"></span></li>';
+  }).join('') + '</ul>';
+  const statusItems = all('.status-list li');
+  function drawStatus() {
+    const now = statusKind(L.status(BK.store.get()));
+    statusItems.forEach((li, i) => {
+      li.querySelector('.status-text').textContent = L.statusLine(EXAMPLES[i], BK.lang);
+      if (statusKind(EXAMPLES[i]) === now) li.setAttribute('aria-current', 'true'); else li.removeAttribute('aria-current');
+    });
+  }
+
+  // Energy mode: the popup's own picker, large, under a glyph that takes on the mode's colour.
+  $('#demo-energy').innerHTML = '<div class="energy-glyph"></div><div class="energy-picker"></div>';
+  BK.glyph($('.energy-glyph'), { variant: 'hero', follow: true, number: false, crop: true });
+  BK.modePicker($('.energy-picker'), { size: 'large' });
+
+  // Notifications: "Warn at" like the row in the app's settings, and the three banners on a piece of desk.
+  const THRESHOLDS = [10, 15, 20, 25, 30];
+  $('#demo-threshold').innerHTML =
+    `<span class="sym sym--orange" aria-hidden="true">${BK.icon('batt25')}</span><label for="warn-at" data-app="notify_low_threshold"></label>` +
+    `<span class="select"><select id="warn-at">${THRESHOLDS.map(v => `<option value="${v}"></option>`).join('')}</select>` +
+    `<span class="select-chev" aria-hidden="true">${BK.icon('chevrons')}</span></span>`;
+  const warnAt = $('#warn-at');
+  warnAt.addEventListener('change', () => BK.store.set({ lowThreshold: +warnAt.value }));
+  function drawThreshold() {
+    for (const o of warnAt.options) o.textContent = L.percent(+o.value, BK.lang);
+    warnAt.value = String(BK.store.get().lowThreshold);
+  }
+  $('#demo-notifications').innerHTML = '<div class="note-desk"><div class="note-slot"></div><div class="note-slot"></div><div class="note-slot"></div></div>';
+  all('.note-slot').forEach((slot, i) => BK.banner(slot, ['low', 'critical', 'limit'][i]));
+
+  // Settings: the window stands on the desk and writes to the same store as everything above.
+  BK.settings($('#demo-settings'));
+
+  BK.store.subscribe((s, changed) => {
+    drawTiles();
+    drawStatus();
+    if (changed.includes('lowThreshold')) drawThreshold();
+    if (changed.includes('iconStyle') || changed.includes('chargeAnim')) for (const g of stateGlyphs) g.set(iconSettings(s));
+  });
+  const drawSections = () => { drawAppText(); drawTiles(); drawStatus(); drawThreshold(); };
+  document.addEventListener('bk-lang', drawSections);
+  drawSections();
 
   /* ---------- in-page links: scroll smoothly and land below the menu bar ---------- */
   function go(hash) {
@@ -313,7 +410,7 @@
 
   // The one staged moment: the popup opens from the tray once the page stands.
   if (BK.reduced.matches || scrollY > 8) setOpen(true, false);
-  else setTimeout(() => setOpen(true), 450);
+  else setTimeout(() => { if (staged) setOpen(true); }, 450);
 
   window.SITE = { go, openPopup };
 })();

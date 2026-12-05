@@ -121,6 +121,7 @@
       get: () => Object.assign({}, s),
       set(patch) {
         const next = Object.assign({}, s, patch);
+        if ('limit' in patch && !('level' in patch)) Object.assign(next, L.withLimit(s, next.limit));
         if ('level' in patch || 'limit' in patch) Object.assign(next, L.derive(next));
         const changed = Object.keys(next).filter(k => next[k] !== s[k]);
         if (!changed.length) return;
@@ -131,13 +132,10 @@
     };
   })();
   BK.scenario = name => BK.store.set(L.scenario(name, BK.store.get()));
-  BK.currentScenario = () => {
-    const s = BK.store.get();
-    if (s.source === 'battery' && s.level <= 20) return 'low';
-    return s.source;
-  };
+  BK.currentScenario = () => L.scenarioOf(BK.store.get());
 
   /* ---------- one animation loop for everything that moves ---------- */
+  // Only glyphs that are on screen and animating tick; the loop stops when none is left.
   const movers = new Set();
   let raf = 0;
   function frame(now) {
@@ -145,13 +143,30 @@
     let live = false;
     for (const m of movers) {
       if (!m.alive()) { m.dispose(); continue; }
-      if (m.draw(now)) live = true;
+      if (m.live && m.active()) { m.draw(now); if (m.live) live = true; }
     }
     if (live) raf = requestAnimationFrame(frame);
   }
   function kick() { if (!raf) raf = requestAnimationFrame(frame); }
-  reduced.addEventListener('change', kick);
-  document.addEventListener('bk-lang', kick);   // aria-labels follow the language
+  // Reduced motion changes what moves, the language changes the aria-labels.
+  function refreshAll() { const now = performance.now(); for (const m of movers) m.refresh(now); }
+  reduced.addEventListener('change', refreshAll);
+  document.addEventListener('bk-lang', refreshAll);
+  // On screen and rendered: a glyph in a hidden pane or scrolled away does not tick.
+  const io = window.IntersectionObserver ? new IntersectionObserver(es => {
+    const now = performance.now();
+    for (const e of es) {
+      const m = e.target.bkGlyph;
+      if (!m) continue;
+      m.inView = e.isIntersecting;
+      if (m.inView) m.refresh(now);
+    }
+  }) : null;
+  // Writes an attribute only when its value changed.
+  function put(el, k, v) {
+    const c = el.bkc || (el.bkc = {});
+    if (c[k] !== v) { c[k] = v; el.setAttribute(k, v); }
+  }
   // ChargingAnimationClock: one shared phase, so every glyph on the page shows the same frame.
   const CLOCK0 = performance.now();
   const secs = now => (now - CLOCK0) / 1000;
@@ -198,21 +213,39 @@
     const q = s => host.querySelector(s);
     this.svg = q('svg'); this.trk = q('.trk'); this.fa = q('.fa'); this.fb = q('.fb'); this.shc = q('.shc'); this.sh = q('.sh'); this.num = q('.num');
     this.tray = tray; this.sweep = null; this.seen = false;
+    // inView: reported by the observer; live: the last frame was animated
+    this.inView = !io; this.live = false; this.text = null; this.shown = null;
     if (o.follow) this.unsub = BK.store.subscribe(s => this.set(fromState(s)));
-    movers.add(this); kick();
+    movers.add(this);
+    this.svg.bkGlyph = this;
+    if (io) io.observe(this.svg);
+    this.refresh(performance.now());
   }
   // Removed once it was in the page and has left it; a glyph built off-page keeps working.
   Glyph.prototype.alive = function () {
     if (this.svg.isConnected) this.seen = true;
     return !this.seen || this.svg.isConnected;
   };
-  Glyph.prototype.dispose = function () { movers.delete(this); if (this.unsub) this.unsub(); };
+  Glyph.prototype.dispose = function () {
+    movers.delete(this);
+    if (io) io.unobserve(this.svg);
+    if (this.unsub) this.unsub();
+  };
+  // paused: the caller knows the glyph is not rendered (e.g. a closed popup).
+  Glyph.prototype.active = function () { return this.inView && !this.o.paused; };
+  // Draws now, also off screen, so the glyph is right the moment it shows; ticks only while active.
+  Glyph.prototype.refresh = function (now) {
+    this.draw(now);
+    if (this.live && this.active()) kick();
+  };
   Glyph.prototype.set = function (p) {
     const o = this.o, was = o.charging;
-    Object.assign(o, p);
+    let changed = false;
+    for (const k in p) if (o[k] !== p[k]) { o[k] = p[k]; changed = true; }
+    if (!changed) return;
     // Plug in / unplug: colour sweep across the fill, tray only, not in Low Power Mode (AppDelegate.startAnimation).
-    if (this.tray && p.charging !== undefined && p.charging !== was && !o.low && !o.still && !reduced.matches) this.sweep = { t0: performance.now(), on: o.charging };
-    kick();
+    if (this.tray && o.charging !== was && !o.low && !o.still && !reduced.matches && this.active()) this.sweep = { t0: performance.now(), on: o.charging };
+    this.refresh(performance.now());
   };
   // Low Power beats critical, critical beats charging.
   Glyph.prototype.fillColor = function () {
@@ -232,7 +265,7 @@
       level = o.level + fillFactor(o.anim, phase(now, 3)) * (100 - o.level);
       if (this.tray) level = Math.floor(level);
     }
-    this.trk.setAttribute('fill', solid ? 'none' : G.track);
+    put(this.trk, 'fill', solid ? 'none' : G.track);
     const fw = solid ? BODY_W : BODY_W * Math.max(0, Math.min(100, level)) / 100;
     // Hero only: critical fill pulses, opacity 0.45…1.0 over 2 s.
     let opacity = 1;
@@ -248,26 +281,27 @@
         live = true;
         // charging: green grows from the left; unplugging: green shrinks back to the left
         const pos = fw * (sw.on ? pr : 1 - pr);
-        this.fa.setAttribute('width', pos.toFixed(3)); this.fa.setAttribute('fill', G.green); this.fa.setAttribute('fill-opacity', '1');
-        this.fb.setAttribute('x', (0.5 + pos).toFixed(3)); this.fb.setAttribute('width', Math.max(0, fw - pos).toFixed(3)); this.fb.setAttribute('fill', G.fill);
+        put(this.fa, 'width', pos.toFixed(3)); put(this.fa, 'fill', G.green); put(this.fa, 'fill-opacity', '1');
+        put(this.fb, 'x', (0.5 + pos).toFixed(3)); put(this.fb, 'width', Math.max(0, fw - pos).toFixed(3)); put(this.fb, 'fill', G.fill);
       }
     }
     if (!sw) {
-      this.fa.setAttribute('width', fw.toFixed(3)); this.fa.setAttribute('fill', this.fillColor()); this.fa.setAttribute('fill-opacity', opacity.toFixed(3));
-      this.fb.setAttribute('width', '0');
+      put(this.fa, 'width', fw.toFixed(3)); put(this.fa, 'fill', this.fillColor()); put(this.fa, 'fill-opacity', opacity.toFixed(3));
+      put(this.fb, 'width', '0');
     }
     // Hero only: eco shimmer in Low Power Mode while not charging, right to left over the fill, 3.2 s.
     if (!this.tray && o.low && !o.charging && fw > 0 && !still) {
       live = true;
       const p = phase(now, 3.2), bw = Math.max(fw * 0.38, 4), x = fw - p * (fw + bw);
-      this.shc.setAttribute('width', fw.toFixed(3));
-      this.sh.setAttribute('x', x.toFixed(3)); this.sh.setAttribute('width', bw.toFixed(3));
-    } else this.shc.setAttribute('width', '0');
+      put(this.shc, 'width', fw.toFixed(3));
+      put(this.sh, 'x', x.toFixed(3)); put(this.sh, 'width', bw.toFixed(3));
+    } else put(this.shc, 'width', '0');
     // Digits only: the app's hero adds "%", but every hero in the app hides its number, and "100%" would overflow the body.
     const pct = Math.round(o.level);
-    this.num.style.display = o.number ? '' : 'none';
-    this.num.textContent = String(pct);
-    this.svg.setAttribute('aria-label', L.percent(pct, BK.lang));
+    if (this.shown !== o.number) { this.shown = o.number; this.num.style.display = o.number ? '' : 'none'; }
+    if (this.text !== String(pct)) { this.text = String(pct); this.num.textContent = this.text; }
+    put(this.svg, 'aria-label', L.percent(pct, BK.lang));
+    this.live = live;
     return live;
   };
   BK.glyph = (host, opts) => {

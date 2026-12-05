@@ -214,7 +214,7 @@
     el.addEventListener('keydown', e => {
       const step = { ArrowRight: 1, ArrowDown: 1, ArrowLeft: -1, ArrowUp: -1 }[e.key];
       const to = e.key === 'Home' ? 0 : e.key === 'End' ? MODES.length - 1 : step ? (index + step + MODES.length) % MODES.length : -1;
-      if (to < 0) return;
+      if (to < 0 || e.altKey || e.metaKey || e.ctrlKey) return;
       e.preventDefault();
       if (selectMode(MODES[to].mode)) segs[to].focus();
     });
@@ -288,7 +288,7 @@
     const tilesEl = q('.bk-tiles');
 
     // Built once; the glyph and the picker keep their hosts for the popup's lifetime.
-    BK.glyph(q('.bk-hero-glyph'), { variant: 'hero', number: false, follow: true });
+    const heroGlyph = BK.glyph(q('.bk-hero-glyph'), { variant: 'hero', number: false, follow: true, paused: !o.open });
     modePicker(q('.bk-mp-host'), { size: 'regular' });
     tilesEl.innerHTML = L.tiles(BK.store.get(), BK.lang).map(tileHTML).join('');
     const tileEls = [...tilesEl.children];
@@ -376,6 +376,7 @@
     }
 
     function setArrowX(px) {
+      if (+px === arrowX) return;
       arrowX = +px;
       drawShape();
     }
@@ -386,6 +387,8 @@
       root.dataset.open = String(next);
       root.inert = !next;
       root.setAttribute('aria-hidden', String(!next));
+      // closed means visibility: hidden, which the glyph's observer cannot see
+      heroGlyph.set({ paused: !next });
       if (!next) setConfirm(false, false);
       if (!animate) { void root.offsetWidth; root.classList.remove('bk-pop--instant'); }
     }

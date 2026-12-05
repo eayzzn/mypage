@@ -1,6 +1,7 @@
 /* Bettery popup: speech bubble made of glass with toolbar, hero, energy mode picker and metric
-   tiles. Rebuilt from APP/Views/Panel/* and APP/Views/DesignSystem/Components/{MetricTile,
-   SegmentedModePicker,CircleIconButton,CardBackground}.swift. Dark only.
+   tiles; the charge limit tile can be set in place. Rebuilt from APP/Views/Panel/* and
+   APP/Views/DesignSystem/Components/{MetricTile,SegmentedModePicker,CircleIconButton,
+   CardBackground}.swift. Dark only.
    Needs logic.js and kit.js loaded first. */
 (function () {
   'use strict';
@@ -127,12 +128,15 @@
   function tileAria(tile) {
     return tile.label + ', ' + (tile.unit ? tile.value + ' ' + tile.unit : tile.value);
   }
+  // Spans inside, so the same content is valid in a <button> (the charge limit tile).
+  function tileInner(tile) {
+    return `<span class="bk-tile-head" aria-hidden="true"><span class="bk-tile-sym" style="color:${esc(tile.tint)}">${BK.icon(tile.symbol)}</span>` +
+      `<span class="bk-tile-label">${esc(tile.label)}</span></span>` +
+      `<span class="bk-tile-val" aria-hidden="true"><span class="bk-tile-v">${esc(tile.value)}</span>` +
+      `<span class="bk-tile-u"${tile.unit ? '' : ' hidden'}>${esc(tile.unit || '')}</span></span>`;
+  }
   function tileHTML(tile) {
-    return `<div class="bk-tile" role="group" data-kind="${esc(tile.kind)}" aria-label="${esc(tileAria(tile))}">` +
-      `<div class="bk-tile-head" aria-hidden="true"><span class="bk-tile-sym" style="color:${esc(tile.tint)}">${BK.icon(tile.symbol)}</span>` +
-      `<span class="bk-tile-label">${esc(tile.label)}</span></div>` +
-      `<div class="bk-tile-val" aria-hidden="true"><span class="bk-tile-v">${esc(tile.value)}</span>` +
-      `<span class="bk-tile-u"${tile.unit ? '' : ' hidden'}>${esc(tile.unit || '')}</span></div></div>`;
+    return `<div class="bk-tile" role="group" data-kind="${esc(tile.kind)}" aria-label="${esc(tileAria(tile))}">${tileInner(tile)}</div>`;
   }
   // In-place update, so values can fade like numericText.
   function updateTile(el, tile, animate) {
@@ -148,6 +152,51 @@
     const u = el.querySelector('.bk-tile-u');
     u.hidden = !tile.unit;
     setText(u, tile.unit || '', false);
+  }
+
+  /* ---------- charge limit tile (ChargeLimitTile) ---------- */
+  // A click on the tile toggles the edit mode; − / + set the next step right away
+  // (ChargeLimitSteps). The step buttons lie beside the tile button, not inside it.
+  function limitTileHTML(tile) {
+    const step = (dir, symbol) => `<button type="button" class="bk-step" data-bk-step="${dir}">${BK.icon(symbol)}</button>`;
+    return `<div class="bk-tile-adj"><button type="button" class="bk-tile bk-tile-btn" data-kind="${esc(tile.kind)}" aria-expanded="false" ` +
+      `aria-label="${esc(tileAria(tile))}">${tileInner(tile)}</button>` +
+      `<div class="bk-steps">${step('lower', 'minus')}${step('raise', 'plus')}</div></div>`;
+  }
+  function limitTile(wrap) {
+    const btn = wrap.querySelector('.bk-tile-btn'), steps = wrap.querySelector('.bk-steps');
+    const lower = steps.querySelector('[data-bk-step="lower"]'), raise = steps.querySelector('[data-bk-step="raise"]');
+    const next = dir => { const limit = BK.store.get().limit; return dir === 'lower' ? L.limitLower(limit) : L.limitHigher(limit); };
+    let editing = false;
+
+    function setEditing(on, refocus = true) {
+      on = !!on;
+      if (on === editing) return;
+      // The step buttons become unreachable; keep keyboard focus on the tile.
+      const hadFocus = steps.contains(document.activeElement);
+      editing = on;
+      wrap.toggleAttribute('data-editing', on);
+      btn.setAttribute('aria-expanded', String(on));
+      if (!on && hadFocus && refocus) btn.focus();
+    }
+    btn.addEventListener('click', () => setEditing(!editing));
+    // Clicks beside the buttons end here, so they do not leave the edit mode.
+    steps.addEventListener('click', e => {
+      const b = e.target.closest('.bk-step');
+      const limit = b ? next(b.dataset.bkStep) : null;
+      if (limit !== null) BK.store.set({ limit });
+    });
+
+    function update(tile, animate) {
+      updateTile(btn, tile, animate);
+      for (const [b, key] of [[lower, 'tile_limit_lower'], [raise, 'tile_limit_raise']]) {
+        b.setAttribute('aria-label', BK.app(key));
+        b.title = BK.app(key);
+        // aria-disabled instead of disabled: the focused button keeps the focus at the last step
+        if (next(b.dataset.bkStep) === null) b.setAttribute('aria-disabled', 'true'); else b.removeAttribute('aria-disabled');
+      }
+    }
+    return { setEditing, update };
   }
 
   /* ---------- energy mode picker (SegmentedModePicker + EnergyModeSection) ---------- */
@@ -290,8 +339,9 @@
     // Built once; the glyph and the picker keep their hosts for the popup's lifetime.
     const heroGlyph = BK.glyph(q('.bk-hero-glyph'), { variant: 'hero', number: false, follow: true, paused: !o.open });
     modePicker(q('.bk-mp-host'), { size: 'regular' });
-    tilesEl.innerHTML = L.tiles(BK.store.get(), BK.lang).map(tileHTML).join('');
+    tilesEl.innerHTML = L.tiles(BK.store.get(), BK.lang).map(t => t.kind === 'chargeLimit' ? limitTileHTML(t) : tileHTML(t)).join('');
     const tileEls = [...tilesEl.children];
+    const limit = limitTile(q('.bk-tile-adj'));
 
     /* shape */
     let arrowX = o.arrowX, w = POP.width, h = 0;
@@ -372,7 +422,9 @@
       hero.setAttribute('aria-label', BK.app('hero_accessibility').replace('%d', pct).replace('%@', line));
 
       q('.bk-sec-title').textContent = BK.app('section_energy_mode');
-      L.tiles(s, lang).forEach((tile, i) => updateTile(tileEls[i], tile, fade));
+      L.tiles(s, lang).forEach((tile, i) => {
+        if (tile.kind === 'chargeLimit') limit.update(tile, fade); else updateTile(tileEls[i], tile, fade);
+      });
     }
 
     function setArrowX(px) {
@@ -389,7 +441,8 @@
       root.setAttribute('aria-hidden', String(!next));
       // closed means visibility: hidden, which the glyph's observer cannot see
       heroGlyph.set({ paused: !next });
-      if (!next) setConfirm(false, false);
+      // The next time the popup opens, the limit tile is at rest again.
+      if (!next) { setConfirm(false, false); limit.setEditing(false, false); }
       if (!animate) { void root.offsetWidth; root.classList.remove('bk-pop--instant'); }
     }
 
@@ -410,7 +463,7 @@
   const SMOOTH = 'cubic-bezier(.25,.1,.25,1)';   // .smooth
   const css = `
   .bk-pop,.bk-mp,.bk-tile{--bk-1:rgba(255,255,255,.85);--bk-2:rgba(255,255,255,.55);--bk-3:rgba(255,255,255,.25);
-    --bk-q:rgba(255,255,255,.07);--bk-t:rgba(255,255,255,.10);
+    --bk-q:rgba(255,255,255,.07);--bk-t:rgba(255,255,255,.10);--bk-s:rgba(255,255,255,.16);
     font-family:${FONT};-webkit-font-smoothing:antialiased;-moz-osx-font-smoothing:grayscale;color:var(--bk-1);text-align:left}
   .bk-pop *,.bk-mp *,.bk-tile *{box-sizing:border-box}
 
@@ -453,7 +506,7 @@
   .bk-pop-body{position:relative;padding:${POP.arrowH}px 0 12px;pointer-events:auto}
   .bk-pop-bar{display:flex;align-items:center;justify-content:space-between;gap:8px;padding:12px 12px 0}
   .bk-pop-main{display:flex;flex-direction:column;gap:12px;padding:12px 12px 0}
-  .bk-cbtn,.bk-quit-go,.bk-mp-seg{margin:0;font-family:inherit;line-height:normal;letter-spacing:normal;text-transform:none;
+  .bk-cbtn,.bk-quit-go,.bk-mp-seg,.bk-tile-btn,.bk-step{margin:0;font-family:inherit;line-height:normal;letter-spacing:normal;text-transform:none;
     -webkit-appearance:none;appearance:none;-webkit-tap-highlight-color:transparent}
   .bk-cbtn:focus-visible,.bk-quit-go:focus-visible,.bk-mp-seg:focus-visible{outline:2px solid #0a84ff;outline-offset:2px}
 
@@ -532,7 +585,7 @@
   @media (prefers-reduced-motion:reduce){
     .bk-pop,.bk-pop[data-open="false"]{transform:none}
     .bk-mp-pill{transition:background-color .2s ease-in-out}
-    .bk-mp-seg,.bk-quit>*,.bk-cbtn,.bk-quit-go{transform:none!important}}
+    .bk-mp-seg,.bk-quit>*,.bk-cbtn,.bk-quit-go,.bk-tile-btn,.bk-steps{transform:none!important}}
 
   /* metric tiles (MetricGridView + MetricTile) */
   .bk-tiles{display:grid;grid-template-columns:1fr 1fr;gap:8px}
@@ -542,7 +595,27 @@
   .bk-tile-label{font-size:11px;line-height:14px;font-weight:500;color:var(--bk-2);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
   .bk-tile-val{display:flex;align-items:baseline;gap:2px;min-width:0}
   .bk-tile-v{font-size:17px;line-height:22px;font-weight:600;font-variant-numeric:tabular-nums;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-  .bk-tile-u{font-size:12px;line-height:15px;font-weight:500;color:var(--bk-2);white-space:nowrap}`;
+  .bk-tile-u{font-size:12px;line-height:15px;font-weight:500;color:var(--bk-2);white-space:nowrap}
+
+  /* charge limit tile (ChargeLimitTile): a button; − / + lie over its lower right corner */
+  .bk-tile-adj{position:relative;display:flex;min-width:0}
+  .bk-tile-btn{flex:1 1 auto;width:100%;border:0;font-size:13px;line-height:16px;cursor:pointer;transition:transform .25s ${SNAPPY}}
+  .bk-tile-btn:active{transform:scale(.98)}
+  .bk-tile-btn:focus-visible{outline:2.5px solid #0a84ff;outline-offset:-2.5px}
+  @media (hover:hover){.bk-tile-adj:hover .bk-tile-btn{background-image:linear-gradient(var(--bk-q),var(--bk-q))}}
+  .bk-steps{position:absolute;right:0;bottom:0;display:flex;gap:4px;padding:12px;
+    transition:opacity .25s ${SNAPPY},transform .25s ${SNAPPY},visibility 0s}
+  .bk-tile-adj:not([data-editing]) .bk-steps{opacity:0;transform:scale(0);visibility:hidden;pointer-events:none;
+    transition:opacity .25s ${SNAPPY},transform .25s ${SNAPPY},visibility 0s linear .25s}
+  .bk-step{position:relative;width:24px;height:24px;flex:none;border:0;padding:0;border-radius:50%;display:grid;place-items:center;
+    cursor:pointer;background:var(--bk-t);color:var(--bk-1)}
+  .bk-step .bk-i{width:13px;height:13px}
+  .bk-step:focus-visible{outline:2px solid #0a84ff;outline-offset:2px}
+  @media (hover:hover){.bk-step:not([aria-disabled]):hover{background:var(--bk-s)}}
+  .bk-step[aria-disabled]{opacity:.35;cursor:default}
+  /* touch: each button takes its half of the padded corner */
+  @media (pointer:coarse){.bk-step::after{content:"";position:absolute;inset:-12px -2px}
+    .bk-step[data-bk-step="lower"]::after{left:-12px}.bk-step[data-bk-step="raise"]::after{right:-12px}}`;
 
   if (!document.getElementById('bk-popup-css')) {
     const st = document.createElement('style');

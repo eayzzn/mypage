@@ -116,6 +116,16 @@ test('limit change re-applies the scenario', () => {
   assert.equal(L.scenarioOf(S({ source: 'plugged' })), 'plugged');
 });
 
+test('charge limit steps', () => {
+  assert.deepEqual(L.LIMIT_STEPS, [80, 85, 90, 95, 100]);
+  assert.deepEqual([80, 85, 90, 95, 100].map(L.limitLower), [null, 80, 85, 90, 95]);
+  assert.deepEqual([80, 85, 90, 95, 100].map(L.limitHigher), [85, 90, 95, 100, null]);
+  // a value between two steps goes to the nearest step in that direction
+  assert.deepEqual([L.limitLower(87), L.limitHigher(87)], [85, 90]);
+  assert.deepEqual([L.t('tile_limit_lower', 'de'), L.t('tile_limit_raise', 'de')], ['Ladelimit senken', 'Ladelimit erhöhen']);
+  assert.deepEqual([L.t('tile_limit_lower', 'en'), L.t('tile_limit_raise', 'en')], ['Lower charge limit', 'Raise charge limit']);
+});
+
 test('accent tint', () => {
   // the three accents with a colour; plugged in and none keep the secondary text colour
   assert.deepEqual(['lowPower', 'critical', 'charging', 'pluggedIn', 'none'].map(L.accentTint),

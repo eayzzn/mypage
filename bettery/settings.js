@@ -30,7 +30,7 @@
     iconStyle: { label: 'section_menubar_icon', options: [['level', 'tray_icon_level'], ['filled', 'tray_icon_filled']] },
     chargeAnim: { label: 'section_charging_animation', options: [['off', 'charging_anim_off'], ['bounce', 'charging_anim_bounce'], ['refill', 'charging_anim_refill']] },
   };
-  const LIMITS = [80, 85, 90, 95, 100];        // SettingsManager.systemChargeLimitOptions
+  const LIMITS = L.LIMIT_STEPS;                // SettingsManager.systemChargeLimitOptions
   const THRESHOLDS = [10, 15, 20, 25, 30];     // NotificationPreferences.thresholdOptions
 
   const esc = s => String(s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));

@@ -47,6 +47,8 @@
     gear: `<path d="${gearPath()}" fill="currentColor" stroke="currentColor" stroke-width="1.4" stroke-linejoin="round" fill-rule="evenodd"/>`,
     power: '<g fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><path d="M12 3v8.2"/><path d="M7.1 6.2a7.6 7.6 0 1 0 9.8 0"/></g>',
     xmark: '<path d="M6.5 6.5l11 11M17.5 6.5l-11 11" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round"/>',
+    minus: '<path d="M4.5 12h15" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round"/>',
+    plus: '<path d="M12 4.5v15M4.5 12h15" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round"/>',
     check: '<path d="M5 12.6l4.4 4.5L19 7.3" fill="none" stroke="currentColor" stroke-width="2.8" stroke-linecap="round" stroke-linejoin="round"/>',
     bolt: '<path fill="currentColor" d="M13.6 2.2 5.4 13.1c-.3.4 0 .9.5.9h5.2l-1.6 7.4c-.1.6.6.9 1 .4l8.2-10.9c.3-.4 0-.9-.5-.9h-5.2l1.6-7.4c.1-.6-.6-.9-1-.4z"/>',
     leaf: '<path fill="currentColor" d="M20.9 3.3c-.3-.2-.7-.2-1.1-.2C10.7 3.6 4.7 7.5 4.7 13.7c0 1.6.4 3.1 1.2 4.3-.8.9-1.5 1.9-2 2.9a.9.9 0 0 0 1.6.8c.4-.8 1-1.6 1.6-2.4 1.2 1 2.8 1.5 4.6 1.5 6.3 0 9.3-5.6 9.6-16.6 0-.4-.1-.7-.4-.9zM8.4 17.1c2-2.6 4.6-4.8 7.6-6.4.4-.2.6-.7.4-1.2-.2-.4-.8-.6-1.2-.4-3.2 1.7-6 4-8.1 6.8-.3-.7-.5-1.4-.5-2.2 0-1.1.3-2.2.8-3.1"/>',

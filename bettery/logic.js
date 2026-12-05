@@ -74,6 +74,8 @@
   tile_temperature: { de: "Temperatur", en: "Temperature" },
   tile_charge_limit: { de: "Ladelimit", en: "Charge Limit" },
   tile_limit_off: { de: "Aus", en: "Off" },
+  tile_limit_lower: { de: "Ladelimit senken", en: "Lower charge limit" },
+  tile_limit_raise: { de: "Ladelimit erhöhen", en: "Raise charge limit" },
   settings_tab_general: { de: "Allgemein", en: "General" },
   settings_tab_appearance: { de: "Darstellung", en: "Appearance" },
   settings_tab_battery: { de: "Batterie", en: "Battery" },
@@ -238,6 +240,17 @@
     return state.source === 'battery' && state.level <= 20 ? 'low' : state.source;
   }
 
+  // ChargeLimitSteps: the system only knows these steps, 100 means no limit. Ascending.
+  const LIMIT_STEPS = [80, 85, 90, 95, 100];
+  function limitLower(level) {
+    const below = LIMIT_STEPS.filter(v => v < level);
+    return below.length ? below[below.length - 1] : null;
+  }
+  function limitHigher(level) {
+    const above = LIMIT_STEPS.find(v => v > level);
+    return above === undefined ? null : above;
+  }
+
   // A new limit re-applies the current scenario, so the level stays one a Mac can have.
   // On battery the level does not depend on the limit.
   function withLimit(state, limit) {
@@ -262,7 +275,7 @@
     const state = {
       source: rand() < 0.6 ? 'charging' : 'battery',
       mode: 'automatic',
-      limit: pick([80, 85, 90, 95, 100]),
+      limit: pick(LIMIT_STEPS),
       health: int(86, 100),
       cycles: int(40, 620),
       temp: num(28.4, 36.2),
@@ -297,5 +310,6 @@
   return {
     STRINGS, TINTS, t, duration, decimal, percent, status, statusLine, accentSymbol, accentTint,
     tiles, alert, scenario, scenarioOf, withLimit, derive, initialState, tick,
+    LIMIT_STEPS, limitLower, limitHigher,
   };
 });

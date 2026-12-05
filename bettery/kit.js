@@ -1,25 +1,13 @@
-/* Bettery web kit — the tray glyph and the tray panel, rebuilt from the Swift sources:
-   BatteryIconRenderer / DynamicBatteryIconView (glyph), BatteryPanelView / EnergyModeCard / BetteryRow /
-   BetteryGroupedSection (panel), BetteryMaterial (glass), ChargingAnimationClock (shared animation phase). */
+/* Bettery web kit core: symbol sprite, language, one animation loop, the battery glyph and the
+   shared demo state. Glyph rebuilt from BatteryIconRenderer (tray), DynamicBatteryIconView (hero),
+   AppDelegate.startAnimation (plug-in sweep) and ChargingAnimationClock (shared phase). Dark only.
+   Needs window.BKLogic (logic.js) loaded first. */
 (function () {
   'use strict';
 
+  const L = window.BKLogic;
   const reduced = matchMedia('(prefers-reduced-motion: reduce)');
   const SVGNS = 'http://www.w3.org/2000/svg';
-
-  /* ---------- colours (BetteryDesign, BatteryIconRenderer, BatteryPanelView) ---------- */
-  const C = {
-    green: '#33c759',          // 0.20 / 0.78 / 0.35
-    yellow: '#ffcc00',         // glyph low power 1.0 / 0.8 / 0.0
-    lightFill: '#e6e6e6',      // 0.9 grey
-    pillYellow: '#ffc700',     // 1.0 / 0.78 / 0.0
-    pillRed: '#ff4d45',        // 1.0 / 0.30 / 0.27
-    health: '#fa6bb8', cycles: '#8c7af2', limit: '#33b39e',
-  };
-  const sys = {
-    blue: t => (t === 'light' ? '#007aff' : '#0a84ff'),
-    red: t => (t === 'light' ? '#ff3b30' : '#ff453a'),
-  };
 
   /* ---------- SF Symbol look-alikes, drawn on a 24 grid ---------- */
   function gearPath() {
@@ -35,405 +23,306 @@
     return 'M' + pts.map(p => p[0].toFixed(2) + ' ' + p[1].toFixed(2)).join('L') + 'Z' +
       `M${12 + h} 12A${h} ${h} 0 1 0 ${12 - h} 12A${h} ${h} 0 1 0 ${12 + h} 12Z`;
   }
-  function sector(cx, cy, r0, r1, a0, a1) {
-    const p = (r, a) => [cx + r * Math.cos(a * Math.PI / 180), cy + r * Math.sin(a * Math.PI / 180)].map(n => n.toFixed(3)).join(' ');
-    if (r0 <= 0) return `M${cx} ${cy}L${p(r1, a0)}A${r1} ${r1} 0 0 1 ${p(r1, a1)}Z`;
-    return `M${p(r0, a0)}L${p(r1, a0)}A${r1} ${r1} 0 0 1 ${p(r1, a1)}L${p(r0, a1)}A${r0} ${r0} 0 0 0 ${p(r0, a0)}Z`;
+  // battery.N percent: outline + tip from batt100, fill width by level
+  const batt = w => '<rect x="2.3" y="7" width="17.2" height="10" rx="3" fill="none" stroke="currentColor" stroke-width="1.7"/>' +
+    `<rect x="4.4" y="9.1" width="${w}" height="5.8" rx="1.3" fill="currentColor"/>` +
+    '<path fill="currentColor" d="M20.7 10.1h.4a1 1 0 0 1 1 1v1.8a1 1 0 0 1-1 1h-.4z"/>';
+  // gauge.with.dots.needle: hub below centre, dots on the upper arc except where the needle points
+  function gauge(needleDeg) {
+    const hx = 12, hy = 13.6, at = (r, d) => [hx + r * Math.cos(d * Math.PI / 180), hy + r * Math.sin(d * Math.PI / 180)].map(n => n.toFixed(2));
+    const dots = [-180, -135, -90, -45, 0].filter(d => Math.abs(d - needleDeg) > 30)
+      .map(d => { const [x, y] = at(6.2, d); return `<circle cx="${x}" cy="${y}" r="1.05"/>`; }).join('');
+    const [nx, ny] = at(6.6, needleDeg);
+    return '<circle cx="12" cy="12" r="9.2" fill="none" stroke="currentColor" stroke-width="1.8"/>' +
+      `<g fill="currentColor">${dots}<circle cx="${hx}" cy="${hy}" r="2"/></g>` +
+      `<path d="M${hx} ${hy}L${nx} ${ny}" stroke="currentColor" stroke-width="2" stroke-linecap="round"/>`;
   }
-  const wifi = [sector(12, 19.5, 0, 4.6, -135, -45), sector(12, 19.5, 6.9, 10, -135, -45), sector(12, 19.5, 12.3, 15.4, -135, -45)]
-    .map(d => `<path d="${d}" fill="currentColor" stroke="currentColor" stroke-width=".9" stroke-linejoin="round"/>`).join('');
+  // slider.horizontal.3: three tracks, each broken around an open knob
+  function sliders() {
+    return '<g fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round">' +
+      [[6, 15.5], [12, 8], [18, 13]].map(([y, k]) =>
+        `<path d="M3.2 ${y}H${k - 3.3}M${k + 3.3} ${y}H20.8"/><circle cx="${k}" cy="${y}" r="2.3"/>`).join('') + '</g>';
+  }
   const SYMBOLS = {
     gear: `<path d="${gearPath()}" fill="currentColor" stroke="currentColor" stroke-width="1.4" stroke-linejoin="round" fill-rule="evenodd"/>`,
     power: '<g fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><path d="M12 3v8.2"/><path d="M7.1 6.2a7.6 7.6 0 1 0 9.8 0"/></g>',
-    check: '<path d="M5 12.6l4.4 4.5L19 7.3" fill="none" stroke="currentColor" stroke-width="2.8" stroke-linecap="round" stroke-linejoin="round"/>',
     xmark: '<path d="M6.5 6.5l11 11M17.5 6.5l-11 11" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round"/>',
+    minus: '<path d="M4.5 12h15" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round"/>',
+    plus: '<path d="M12 4.5v15M4.5 12h15" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round"/>',
+    check: '<path d="M5 12.6l4.4 4.5L19 7.3" fill="none" stroke="currentColor" stroke-width="2.8" stroke-linecap="round" stroke-linejoin="round"/>',
     bolt: '<path fill="currentColor" d="M13.6 2.2 5.4 13.1c-.3.4 0 .9.5.9h5.2l-1.6 7.4c-.1.6.6.9 1 .4l8.2-10.9c.3-.4 0-.9-.5-.9h-5.2l1.6-7.4c.1-.6-.6-.9-1-.4z"/>',
     leaf: '<path fill="currentColor" d="M20.9 3.3c-.3-.2-.7-.2-1.1-.2C10.7 3.6 4.7 7.5 4.7 13.7c0 1.6.4 3.1 1.2 4.3-.8.9-1.5 1.9-2 2.9a.9.9 0 0 0 1.6.8c.4-.8 1-1.6 1.6-2.4 1.2 1 2.8 1.5 4.6 1.5 6.3 0 9.3-5.6 9.6-16.6 0-.4-.1-.7-.4-.9zM8.4 17.1c2-2.6 4.6-4.8 7.6-6.4.4-.2.6-.7.4-1.2-.2-.4-.8-.6-1.2-.4-3.2 1.7-6 4-8.1 6.8-.3-.7-.5-1.4-.5-2.2 0-1.1.3-2.2.8-3.1"/>',
     warn: '<path fill="currentColor" fill-rule="evenodd" d="M10.3 3.6a2 2 0 0 1 3.4 0l8.3 14.4a2 2 0 0 1-1.7 3H3.7a2 2 0 0 1-1.7-3zM12 8.2a1.05 1.05 0 0 0-1.05 1.1l.27 5.3a.78.78 0 0 0 1.56 0l.27-5.3A1.05 1.05 0 0 0 12 8.2zm0 8.2a1.2 1.2 0 1 0 0 2.4 1.2 1.2 0 0 0 0-2.4z"/>',
-    batt100: '<rect x="2.3" y="7" width="17.2" height="10" rx="3" fill="none" stroke="currentColor" stroke-width="1.7"/><rect x="4.4" y="9.1" width="13" height="5.8" rx="1.3" fill="currentColor"/><path fill="currentColor" d="M20.7 10.1h.4a1 1 0 0 1 1 1v1.8a1 1 0 0 1-1 1h-.4z"/>',
+    plug: '<g fill="currentColor"><rect x="8.3" y="2.2" width="2" height="5.6" rx="1"/><rect x="13.7" y="2.2" width="2" height="5.6" rx="1"/>' +
+      '<path d="M6.6 7h10.8a1 1 0 0 1 1 1v2.6a6.4 6.4 0 0 1-4.7 6.17v4.13a1.1 1.1 0 0 1-1.1 1.1h-1.2a1.1 1.1 0 0 1-1.1-1.1v-4.13A6.4 6.4 0 0 1 5.6 10.6V8a1 1 0 0 1 1-1z"/></g>',
     clock: '<path fill="currentColor" fill-rule="evenodd" d="M12 2.4a9.6 9.6 0 1 1 0 19.2 9.6 9.6 0 0 1 0-19.2zM11.05 6.4v6.3c0 .52.43.95.95.95h4.6a.95.95 0 0 0 0-1.9h-3.65V6.4a.95.95 0 0 0-1.9 0z"/>',
     heart: '<path fill="currentColor" d="M12 20.7c-.3 0-.6-.1-.8-.3C7.3 17.6 2.8 14 2.8 9.5 2.8 6.6 5 4.3 7.9 4.3c1.7 0 3.2.8 4.1 2.2.9-1.4 2.4-2.2 4.1-2.2 2.9 0 5.1 2.3 5.1 5.2 0 4.5-4.5 8.1-8.4 10.9-.2.2-.5.3-.8.3z"/>',
     cycle: '<g fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round"><path d="M4.9 12.2a7.1 7.1 0 0 1 12.2-5"/><path d="M19.1 11.8a7.1 7.1 0 0 1-12.2 5"/></g><path fill="currentColor" stroke="currentColor" stroke-width=".9" stroke-linejoin="round" d="M19.5 3.6v5.6h-5.6z"/><path fill="currentColor" stroke="currentColor" stroke-width=".9" stroke-linejoin="round" d="M4.5 20.4v-5.6h5.6z"/>',
     thermo: '<path d="M9.7 13.4V5.1a2.3 2.3 0 0 1 4.6 0v8.3a4.3 4.3 0 1 1-4.6 0z" fill="none" stroke="currentColor" stroke-width="1.8"/><circle cx="12" cy="16.9" r="2.1" fill="currentColor"/><path d="M12 9.6v7" stroke="currentColor" stroke-width="1.9" stroke-linecap="round"/>',
-    shield: '<path d="M12 2.7l7.3 2.8v5.8c0 4.9-3.1 8.5-7.3 9.9-4.2-1.4-7.3-5-7.3-9.9V5.5z" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"/><path fill="currentColor" d="M12 4.6 6.6 6.7v5h5.4zM12 11.7h5.4c-.3 3.6-2.4 6.2-5.4 7.6z"/>',
-    wifi,
-    cc: '<g fill="none" stroke="currentColor" stroke-width="1.6"><rect x="2.8" y="4.3" width="18.4" height="6.6" rx="3.3"/><rect x="2.8" y="13.1" width="18.4" height="6.6" rx="3.3"/></g><circle cx="17.9" cy="7.6" r="2.15" fill="currentColor"/><circle cx="6.1" cy="16.4" r="2.15" fill="currentColor"/>',
-    search: '<g fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><circle cx="10.4" cy="10.4" r="6.4"/><path d="M15.2 15.2l5 5"/></g>',
+    batt25: batt(3.4),
+    batt75: batt(9.75),
+    batt100: batt(13),
+    gauge50: gauge(-90),
+    gauge100: gauge(0),
     globe: '<g fill="none" stroke="currentColor" stroke-width="1.7"><circle cx="12" cy="12" r="9"/><ellipse cx="12" cy="12" rx="4" ry="9"/><path d="M3.4 9h17.2M3.4 15h17.2"/></g>',
-    sun: '<circle cx="12" cy="12" r="4.4" fill="currentColor"/><g stroke="currentColor" stroke-width="2.1" stroke-linecap="round"><path d="M12 2.4v2.3M12 19.3v2.3M2.4 12h2.3M19.3 12h2.3M5.2 5.2l1.6 1.6M17.2 17.2l1.6 1.6M5.2 18.8l1.6-1.6M17.2 6.8l1.6-1.6"/></g>',
-    moon: '<path fill="currentColor" d="M20.2 14.6A8.6 8.6 0 0 1 9.4 3.8a.6.6 0 0 0-.8-.7A9.4 9.4 0 1 0 20.9 15.4a.6.6 0 0 0-.7-.8z"/>',
-    sunrise: '<path fill="currentColor" d="M6.3 16.6a5.7 5.7 0 0 1 11.4 0z"/><g stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M3 19.6h18M12 4.2v3M4.6 9.2l1.9 1.6M19.4 9.2l-1.9 1.6"/></g>',
+    loginarrow: '<g fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9.1" stroke-width="1.8"/><path d="M7.4 12H16M12.6 8.4l3.7 3.6-3.7 3.6" stroke-width="2"/></g>',
+    pin: '<g fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M9.2 3h5.6a.9.9 0 0 1 0 1.8h-.5v4.6l3 2.9v1.6H6.7v-1.6l3-2.9V4.8h-.5a.9.9 0 0 1 0-1.8z"/><path d="M12 13.9v7.3"/></g>',
+    halfcircle: '<circle cx="12" cy="12" r="9" fill="none" stroke="currentColor" stroke-width="1.8"/><path fill="currentColor" d="M12 3a9 9 0 0 0 0 18z"/>',
+    sliders: sliders(),
+    info: '<circle cx="12" cy="12" r="9.1" fill="none" stroke="currentColor" stroke-width="1.8"/><circle cx="12" cy="7.9" r="1.25" fill="currentColor"/><path d="M12 11.1v6" stroke="currentColor" stroke-width="2.1" stroke-linecap="round"/>',
+    bell: '<path fill="currentColor" d="M12 2.6c-.75 0-1.3.55-1.3 1.25v.55C7.9 5.05 6.2 7.5 6.2 10.4v4.1l-1.6 2.1c-.45.6-.03 1.4.72 1.4h13.36c.75 0 1.17-.8.72-1.4l-1.6-2.1v-4.1c0-2.9-1.7-5.35-4.5-6v-.55c0-.7-.55-1.25-1.3-1.25zM9.6 19.2a2.4 2.4 0 0 0 4.8 0z"/>',
+    lock: '<path d="M8 10.6V7.7a4 4 0 0 1 8 0v2.9" fill="none" stroke="currentColor" stroke-width="2.1"/><rect x="5.5" y="10" width="13" height="11" rx="2.3" fill="currentColor"/>',
+    menubar: '<rect x="2.6" y="4.6" width="18.8" height="14.8" rx="2.8" fill="none" stroke="currentColor" stroke-width="1.7"/><path fill="currentColor" d="M2.6 8.9V7.4a2.8 2.8 0 0 1 2.8-2.8h13.2a2.8 2.8 0 0 1 2.8 2.8v1.5z"/>',
+    checkcircle: '<circle cx="12" cy="12" r="10" fill="currentColor" mask="url(#bk-mask-checkcircle)"/>',
     sparkles: '<path fill="currentColor" d="M10 3.5l1.6 4.4 4.4 1.6-4.4 1.6L10 15.5l-1.6-4.4L4 9.5l4.4-1.6zM17.5 13l.9 2.4 2.4.9-2.4.9-.9 2.4-.9-2.4-2.4-.9 2.4-.9z"/>',
-    game: '<path fill="currentColor" d="M7.2 6.5h9.6a5 5 0 0 1 4.9 4.1l.9 5a2.7 2.7 0 0 1-4.7 2.3l-1.8-2H7.9l-1.8 2a2.7 2.7 0 0 1-4.7-2.3l.9-5a5 5 0 0 1 4.9-4.1zm.5 3v1.6H6.1v1.6h1.6v1.6h1.6v-1.6h1.6v-1.6H9.3V9.5zm8.6 1.1a1 1 0 1 0 0 2 1 1 0 0 0 0-2zm-2 2.1a1 1 0 1 0 0 2 1 1 0 0 0 0-2z"/>',
-    apple: '<path fill="currentColor" d="M16.4 12.6c0-2.4 2-3.6 2.1-3.7-1.1-1.7-2.9-1.9-3.5-1.9-1.5-.2-2.9.9-3.7.9-.8 0-1.9-.9-3.2-.8-1.6 0-3.1 1-4 2.4-1.7 3-.4 7.4 1.2 9.8.8 1.2 1.8 2.5 3 2.4 1.2 0 1.7-.8 3.2-.8s1.9.8 3.2.8c1.3 0 2.2-1.2 3-2.4.9-1.4 1.3-2.7 1.3-2.8 0 0-2.6-1-2.6-3.9zM14 5.5c.7-.8 1.1-1.9 1-3-1 0-2.1.7-2.8 1.5-.6.7-1.2 1.8-1 2.9 1.1.1 2.1-.6 2.8-1.4z"/>',
+    dock: '<rect x="2.6" y="4" width="18.8" height="16" rx="2.8" fill="none" stroke="currentColor" stroke-width="1.7"/><rect x="5.6" y="15" width="12.8" height="2.6" rx="1.3" fill="currentColor"/>',
+    layers: '<path fill="currentColor" stroke="currentColor" stroke-width="1.2" stroke-linejoin="round" d="M12 3.4l7.8 4.2-7.8 4.2-7.8-4.2z"/><path d="M4.2 12l7.8 4.2 7.8-4.2M4.2 16.2l7.8 4.2 7.8-4.2" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/>',
+    chevrons: '<path d="M8 9.2l4-3.8 4 3.8M8 14.8l4 3.8 4-3.8" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"/>',
   };
+  // masks used by symbols (knocked-out check in checkmark.circle.fill)
+  const MASKS = '<mask id="bk-mask-checkcircle" maskUnits="userSpaceOnUse" x="0" y="0" width="24" height="24">' +
+    '<rect width="24" height="24" fill="#fff"/><path d="M7.4 12.4l3.1 3.1 6.1-6.3" fill="none" stroke="#000" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round"/></mask>';
   function injectSprite() {
     if (document.getElementById('bk-sprite')) return;
     const s = document.createElementNS(SVGNS, 'svg');
     s.id = 'bk-sprite'; s.setAttribute('aria-hidden', 'true');
     s.style.cssText = 'position:absolute;width:0;height:0;overflow:hidden';
-    s.innerHTML = '<defs>' + Object.entries(SYMBOLS).map(([k, v]) => `<symbol id="bk-${k}" viewBox="0 0 24 24">${v}</symbol>`).join('') + '</defs>';
+    s.innerHTML = '<defs>' + MASKS + Object.entries(SYMBOLS).map(([k, v]) => `<symbol id="bk-${k}" viewBox="0 0 24 24">${v}</symbol>`).join('') + '</defs>';
     document.body.prepend(s);
   }
   const icon = id => `<svg class="bk-i" viewBox="0 0 24 24" aria-hidden="true" shape-rendering="geometricPrecision"><use href="#bk-${id}"/></svg>`;
 
   /* ---------- language: German browsers get DE, everyone else EN ---------- */
-  // Formats from Localization.swift / BatteryInfo.formatTimeRemaining
-  const hm = (total, h2, m1) => (total >= 60 ? h2(Math.floor(total / 60), total % 60) : m1(total));
-  const APP_TEXT = {
-    de: {
-      settings: 'Einstellungen', quit: 'Bettery beenden', quitConfirm: 'Beenden?', cancel: 'Abbrechen',
-      charging: 'Wird geladen', low: 'Stromsparmodus', critical: 'Kritischer Akkustand',
-      energy: 'Energiemodus', auto: 'Automatisch', lowpower: 'Leistung reduzieren', details: 'Details',
-      remaining: 'Verbleibend', health: 'Zustand', cycles: 'Zyklen', temp: 'Temperatur', limit: 'Ladelimit',
-      toFull: m => hm(m, (h, mm) => `${h}h ${mm}min bis voll`, mm => `${mm} min bis voll`),
-      toEmpty: m => hm(m, (h, mm) => `${h}h ${mm}min`, mm => `${mm} min`),
-    },
-    en: {
-      settings: 'Settings', quit: 'Quit Bettery', quitConfirm: 'Quit?', cancel: 'Cancel',
-      charging: 'Charging', low: 'Low Power Mode', critical: 'Critical Battery',
-      energy: 'Energy Mode', auto: 'Automatic', lowpower: 'Low Power', details: 'Details',
-      remaining: 'Remaining', health: 'Health', cycles: 'Cycles', temp: 'Temperature', limit: 'Charge Limit',
-      toFull: m => hm(m, (h, mm) => `${h}h ${mm}min until full`, mm => `${mm} min until full`),
-      toEmpty: m => hm(m, (h, mm) => `${h}h ${mm}min`, mm => `${mm} min`),
-    },
-  };
   function detectLang() {
     try { const s = localStorage.getItem('bettery-lang'); if (s === 'de' || s === 'en') return s; } catch (e) { }
     const l = ((navigator.languages && navigator.languages[0]) || navigator.language || 'en').toLowerCase();
     return l.startsWith('de') ? 'de' : 'en';
   }
   let DICT = { de: {}, en: {} };
-  const BK = { C, sys, icon, reduced, lang: detectLang() };
-  BK.t = k => (DICT[BK.lang] && DICT[BK.lang][k]) ?? k;
-  BK.app = () => APP_TEXT[BK.lang];
+  const BK = { icon, reduced, lang: detectLang() };
+  BK.t = k => { const d = DICT[BK.lang]; return d && d[k] !== undefined ? d[k] : k; };
+  BK.app = k => L.t(k, BK.lang);
   BK.setLang = function (l, remember) {
     BK.lang = l;
     document.documentElement.lang = l;
     if (remember) { try { localStorage.setItem('bettery-lang', l); } catch (e) { } }
-    document.querySelectorAll('[data-i18n]').forEach(el => { const v = DICT[l][el.dataset.i18n]; if (v !== undefined) el.innerHTML = v; });
-    document.querySelectorAll('[data-i18n-aria]').forEach(el => { const v = DICT[l][el.dataset.i18nAria]; if (v !== undefined) el.setAttribute('aria-label', v); });
+    const d = DICT[l] || {};
+    document.querySelectorAll('[data-i18n]').forEach(el => { const v = d[el.dataset.i18n]; if (v !== undefined) el.innerHTML = v; });
+    document.querySelectorAll('[data-i18n-aria]').forEach(el => { const v = d[el.dataset.i18nAria]; if (v !== undefined) el.setAttribute('aria-label', v); });
     document.querySelectorAll('[data-lang]').forEach(b => b.setAttribute('aria-pressed', String(b.dataset.lang === l)));
-    if (DICT[l]._title) document.title = DICT[l]._title;
+    if (d._title) document.title = d._title;
+    if (d._desc) { const m = document.querySelector('meta[name="description"]'); if (m) m.setAttribute('content', d._desc); }
     document.dispatchEvent(new CustomEvent('bk-lang', { detail: l }));
   };
 
+  /* ---------- shared demo state ---------- */
+  BK.store = (function () {
+    const s = L.initialState(Math.random);
+    const subs = new Set();
+    return {
+      get: () => Object.assign({}, s),
+      set(patch) {
+        const next = Object.assign({}, s, patch);
+        if ('limit' in patch && !('level' in patch)) Object.assign(next, L.withLimit(s, next.limit));
+        if ('level' in patch || 'limit' in patch) Object.assign(next, L.derive(next));
+        const changed = Object.keys(next).filter(k => next[k] !== s[k]);
+        if (!changed.length) return;
+        for (const k of changed) s[k] = next[k];
+        for (const fn of [...subs]) fn(Object.assign({}, s), changed);
+      },
+      subscribe(fn) { subs.add(fn); return () => subs.delete(fn); },
+    };
+  })();
+  BK.scenario = name => BK.store.set(L.scenario(name, BK.store.get()));
+  BK.currentScenario = () => L.scenarioOf(BK.store.get());
+
   /* ---------- one animation loop for everything that moves ---------- */
+  // Only glyphs that are on screen and animating tick; the loop stops when none is left.
   const movers = new Set();
   let raf = 0;
   function frame(now) {
     raf = 0;
     let live = false;
     for (const m of movers) {
-      if (!m.alive()) { movers.delete(m); continue; }
-      if (m.draw(now)) live = true;
+      if (!m.alive()) { m.dispose(); continue; }
+      if (m.live && m.active()) { m.draw(now); if (m.live) live = true; }
     }
     if (live) raf = requestAnimationFrame(frame);
   }
   function kick() { if (!raf) raf = requestAnimationFrame(frame); }
-  // ChargingAnimationClock: one shared phase, so tray, panel and hero never drift apart.
+  // Reduced motion changes what moves, the language changes the aria-labels.
+  function refreshAll() { const now = performance.now(); for (const m of movers) m.refresh(now); }
+  reduced.addEventListener('change', refreshAll);
+  document.addEventListener('bk-lang', refreshAll);
+  // On screen and rendered: a glyph in a hidden pane or scrolled away does not tick.
+  const io = window.IntersectionObserver ? new IntersectionObserver(es => {
+    const now = performance.now();
+    for (const e of es) {
+      const m = e.target.bkGlyph;
+      if (!m) continue;
+      m.inView = e.isIntersecting;
+      if (m.inView) m.refresh(now);
+    }
+  }) : null;
+  // Writes an attribute only when its value changed.
+  function put(el, k, v) {
+    const c = el.bkc || (el.bkc = {});
+    if (c[k] !== v) { c[k] = v; el.setAttribute(k, v); }
+  }
+  // ChargingAnimationClock: one shared phase, so every glyph on the page shows the same frame.
   const CLOCK0 = performance.now();
-  const phase = (now, period) => (((now - CLOCK0) / 1000) % period) / period;
-  const fillFactor = (style, p) => style === 'bounce' ? (1 - Math.cos(p * Math.PI * 2)) / 2 : style === 'refill' ? p : 0;
+  const secs = now => (now - CLOCK0) / 1000;
+  const phase = (now, period) => (secs(now) % period) / period;
+  // ChargingAnimationStyle.fillFactor
+  const fillFactor = (anim, p) => anim === 'bounce' ? (1 - Math.cos(p * Math.PI * 2)) / 2 : anim === 'refill' ? p : 0;
 
   /* ---------- glyph ---------- */
+  // Colours from BatteryIconRenderer / DynamicBatteryIconView (dark appearance).
+  const G = {
+    green: '#33c759',        // 0.20 / 0.78 / 0.35
+    yellow: '#ffcc00',       // 1.0 / 0.8 / 0.0
+    red: '#ff453a',          // systemRed, dark
+    fill: '#e6e6e6',         // 0.9 grey
+    track: '#9e9e9e',        // white 0.62
+    tip: 'rgba(255,255,255,.55)',
+  };
+  const BODY_W = 26;
   // Tray: BatteryIconRenderer (tip 27.5/9, 1.75×4, r 1.1). Hero: DynamicBatteryIconView (tip 26.75/8.5, 1.75×5, r .95).
   // The viewBox is widened on the left so the battery body, not body + tip, sits in the middle.
   const TIPS = { tray: { x: 27.5, y: 9, w: 1.75, h: 4, r: 1.1 }, hero: { x: 26.75, y: 8.5, w: 1.75, h: 5, r: 0.95 } };
   const tipD = ({ x, y, w, h, r }) => `M${x} ${y}H${x + w - r}A${r} ${r} 0 0 1 ${x + w} ${y + r}V${y + h - r}A${r} ${r} 0 0 1 ${x + w - r} ${y + h}H${x}Z`;
+  // Both variants follow the menu bar settings, like DynamicBatteryIconView does.
+  const fromState = s => ({ level: s.level, charging: s.source === 'charging', low: s.mode === 'lowPower', style: s.iconStyle, anim: s.chargeAnim });
   let gid = 0;
+
   function Glyph(host, opts) {
     const o = this.o = Object.assign({
-      level: 76, charging: false, low: false, style: 'level', anim: 'bounce', theme: 'dark',
-      number: true, variant: 'tray', crop: false, color: null, blink: true, shimmer: true, period: 3,
+      level: 76, charging: false, low: false, style: 'level', anim: 'bounce',
+      number: true, variant: 'tray', crop: false, follow: false, still: false,
     }, opts);
-    const n = ++gid, tip = TIPS[o.variant], half = tip.x + tip.w - 13.5;
+    const tray = o.variant !== 'hero';
+    if (o.follow) Object.assign(o, fromState(BK.store.get()));
+    const n = ++gid, tip = TIPS[tray ? 'tray' : 'hero'], half = tip.x + tip.w - 13.5;
     const vb = o.crop ? `${13.5 - half} 4.5 ${half * 2} 13` : `${13.5 - half} 0 ${half * 2} 22`;
     host.innerHTML = `<svg class="bk-glyph" viewBox="${vb}" shape-rendering="geometricPrecision" role="img">
       <defs><clipPath id="bkc${n}"><rect x=".5" y="4.5" width="26" height="13" rx="4"/></clipPath>
-      <linearGradient id="bks${n}" x1="0" x2="1"><stop offset="0" stop-color="#fff" stop-opacity="0"/><stop offset=".35" stop-color="#fff" stop-opacity=".22"/><stop offset=".5" stop-color="#fff" stop-opacity=".62"/><stop offset=".65" stop-color="#fff" stop-opacity=".22"/><stop offset="1" stop-color="#fff" stop-opacity="0"/></linearGradient></defs>
-      <path class="tip" d="${tipD(tip)}"/>
+      <linearGradient id="bks${n}" x1="0" x2="1"><stop offset="0" stop-color="#fff" stop-opacity="0"/><stop offset=".35" stop-color="#fff" stop-opacity=".22"/><stop offset=".5" stop-color="#fff" stop-opacity=".45"/><stop offset=".65" stop-color="#fff" stop-opacity=".22"/><stop offset="1" stop-color="#fff" stop-opacity="0"/></linearGradient></defs>
+      <path class="tip" d="${tipD(tip)}" fill="${G.tip}"/>
       <rect class="trk" x=".5" y="4.5" width="26" height="13" rx="4"/>
       <g clip-path="url(#bkc${n})"><rect class="fa" x=".5" y="4.5" height="13" width="0"/><rect class="fb" x=".5" y="4.5" height="13" width="0"/>
-      <rect class="sh" y="4.5" height="13" width="0" fill="url(#bks${n})" style="mix-blend-mode:plus-lighter"/></g>
-      <text class="num" x="13.5" y="14.85" text-anchor="middle">76</text></svg>`;
+      <svg class="shc" x=".5" y="4.5" height="13" width="0" overflow="hidden"><rect class="sh" y="0" height="13" width="0" fill="url(#bks${n})"/></svg></g>
+      <text class="num" x="13.5" y="14.85" text-anchor="middle"></text></svg>`;
     const q = s => host.querySelector(s);
-    this.svg = q('svg'); this.tip = q('.tip'); this.trk = q('.trk'); this.fa = q('.fa'); this.fb = q('.fb'); this.sh = q('.sh'); this.num = q('.num');
-    this.sweep = null;
-    movers.add(this); kick();
+    this.svg = q('svg'); this.trk = q('.trk'); this.fa = q('.fa'); this.fb = q('.fb'); this.shc = q('.shc'); this.sh = q('.sh'); this.num = q('.num');
+    this.tray = tray; this.sweep = null; this.seen = false;
+    // inView: reported by the observer; live: the last frame was animated
+    this.inView = !io; this.live = false; this.text = null; this.shown = null;
+    if (o.follow) this.unsub = BK.store.subscribe(s => this.set(fromState(s)));
+    movers.add(this);
+    this.svg.bkGlyph = this;
+    if (io) io.observe(this.svg);
+    this.refresh(performance.now());
   }
-  Glyph.prototype.alive = function () { return this.svg.isConnected; };
+  // Removed once it was in the page and has left it; a glyph built off-page keeps working.
+  Glyph.prototype.alive = function () {
+    if (this.svg.isConnected) this.seen = true;
+    return !this.seen || this.svg.isConnected;
+  };
+  Glyph.prototype.dispose = function () {
+    movers.delete(this);
+    if (io) io.unobserve(this.svg);
+    if (this.unsub) this.unsub();
+  };
+  // paused: the caller knows the glyph is not rendered (e.g. a closed popup).
+  Glyph.prototype.active = function () { return this.inView && !this.o.paused; };
+  // Draws now, also off screen, so the glyph is right the moment it shows; ticks only while active.
+  Glyph.prototype.refresh = function (now) {
+    this.draw(now);
+    if (this.live && this.active()) kick();
+  };
   Glyph.prototype.set = function (p) {
     const o = this.o, was = o.charging;
-    Object.assign(o, p);
-    // Plug in / unplug: colour sweep across the fill, 0.3 s (AppDelegate.startAnimation). Not in Low Power Mode.
-    if (p.charging !== undefined && p.charging !== was && !o.low && !reduced.matches) this.sweep = { t0: performance.now(), on: o.charging };
-    kick();
+    let changed = false;
+    for (const k in p) if (o[k] !== p[k]) { o[k] = p[k]; changed = true; }
+    if (!changed) return;
+    // Plug in / unplug: colour sweep across the fill, tray only, not in Low Power Mode (AppDelegate.startAnimation).
+    if (this.tray && o.charging !== was && !o.low && !o.still && !reduced.matches && this.active()) this.sweep = { t0: performance.now(), on: o.charging };
+    this.refresh(performance.now());
   };
+  // Low Power beats critical, critical beats charging.
   Glyph.prototype.fillColor = function () {
     const o = this.o;
-    if (o.color) return o.color;
-    if (o.low) return C.yellow;
-    if (o.level <= 20) return sys.red(o.theme);
-    if (o.charging) return C.green;
-    return C.lightFill;
+    if (o.low) return G.yellow;
+    if (o.level <= 20) return G.red;
+    if (o.charging) return G.green;
+    return G.fill;
   };
   Glyph.prototype.draw = function (now) {
-    const o = this.o, dark = o.theme !== 'light';
+    // still: Swift's animationEnabled: false; colours and level still update.
+    const o = this.o, still = o.still || reduced.matches, solid = o.style === 'filled';
     let live = false, level = o.level;
-    const animate = o.charging && o.anim !== 'off' && o.level < 100 && !reduced.matches;
-    if (animate) { live = true; level = o.level + fillFactor(o.anim, phase(now, o.period)) * (100 - o.level); }
-    const col = this.fillColor();
-    const solid = o.style === 'filled';
-    // track and tip go through CSS so a light/dark switch fades instead of jumping
-    this.tip.style.fill = dark ? 'rgba(255,255,255,.55)' : 'rgba(0,0,0,.55)';
-    this.trk.style.fill = solid ? 'transparent' : (dark ? '#9e9e9e' : '#f5f5f5');
-    const fw = solid ? 26 : 26 * Math.max(0, Math.min(1, level / 100));
-    let opacity = 1;
-    if (o.blink && !o.low && o.level <= 20 && !reduced.matches) {
+    // ChargingAnimationClock: shared 3 s phase from the current level up to 100. The tray renders whole percents.
+    if (o.charging && o.anim !== 'off' && o.level < 100 && !solid && !still && !this.sweep) {
       live = true;
-      const wave = 0.5 + 0.5 * Math.sin((now - CLOCK0) / 1000 * Math.PI * 2 / 0.7);
-      opacity = 0.08 + 0.92 * Math.pow(wave, 0.25);
+      level = o.level + fillFactor(o.anim, phase(now, 3)) * (100 - o.level);
+      if (this.tray) level = Math.floor(level);
+    }
+    put(this.trk, 'fill', solid ? 'none' : G.track);
+    const fw = solid ? BODY_W : BODY_W * Math.max(0, Math.min(100, level)) / 100;
+    // Hero only: critical fill pulses, opacity 0.45…1.0 over 2 s.
+    let opacity = 1;
+    if (!this.tray && !o.low && o.level <= 20 && !still) {
+      live = true;
+      opacity = 0.725 + 0.275 * Math.sin(secs(now) * Math.PI * 2 / 2);
     }
     let sw = this.sweep;
+    if (sw && (o.low || still)) sw = this.sweep = null;
     if (sw) {
-      const pr = (now - sw.t0) / 330;
-      if (pr >= 1) { sw = this.sweep = null; } else {
+      const pr = Math.max(0, (now - sw.t0) / 300);   // a frame can be stamped before set() ran
+      if (pr >= 1) sw = this.sweep = null; else {
         live = true;
+        // charging: green grows from the left; unplugging: green shrinks back to the left
         const pos = fw * (sw.on ? pr : 1 - pr);
-        this.fa.setAttribute('width', pos.toFixed(3)); this.fa.setAttribute('fill', C.green);
-        this.fb.setAttribute('x', (0.5 + pos).toFixed(3)); this.fb.setAttribute('width', Math.max(0, fw - pos).toFixed(3)); this.fb.setAttribute('fill', C.lightFill);
+        put(this.fa, 'width', pos.toFixed(3)); put(this.fa, 'fill', G.green); put(this.fa, 'fill-opacity', '1');
+        put(this.fb, 'x', (0.5 + pos).toFixed(3)); put(this.fb, 'width', Math.max(0, fw - pos).toFixed(3)); put(this.fb, 'fill', G.fill);
       }
     }
     if (!sw) {
-      this.fa.setAttribute('width', fw.toFixed(3)); this.fa.setAttribute('fill', col); this.fa.setAttribute('fill-opacity', opacity.toFixed(3));
-      this.fb.setAttribute('width', '0');
+      put(this.fa, 'width', fw.toFixed(3)); put(this.fa, 'fill', this.fillColor()); put(this.fa, 'fill-opacity', opacity.toFixed(3));
+      put(this.fb, 'width', '0');
     }
-    if (o.shimmer && o.low && !o.charging && fw > 0 && !reduced.matches) {
+    // Hero only: eco shimmer in Low Power Mode while not charging, right to left over the fill, 3.2 s.
+    if (!this.tray && o.low && !o.charging && fw > 0 && !still) {
       live = true;
-      const p = phase(now, 2.8), bw = Math.max(fw * 0.38, 1), x = 0.5 + fw - p * (fw + bw);
-      this.sh.setAttribute('x', x.toFixed(3)); this.sh.setAttribute('width', bw.toFixed(3));
-    } else this.sh.setAttribute('width', '0');
-    this.num.style.display = o.number ? '' : 'none';
-    this.num.textContent = String(Math.round(o.level));
-    this.svg.setAttribute('aria-label', `${Math.round(o.level)} %`);
+      const p = phase(now, 3.2), bw = Math.max(fw * 0.38, 4), x = fw - p * (fw + bw);
+      put(this.shc, 'width', fw.toFixed(3));
+      put(this.sh, 'x', x.toFixed(3)); put(this.sh, 'width', bw.toFixed(3));
+    } else put(this.shc, 'width', '0');
+    // Digits only: the app's hero adds "%", but every hero in the app hides its number, and "100%" would overflow the body.
+    const pct = Math.round(o.level);
+    if (this.shown !== o.number) { this.shown = o.number; this.num.style.display = o.number ? '' : 'none'; }
+    if (this.text !== String(pct)) { this.text = String(pct); this.num.textContent = this.text; }
+    put(this.svg, 'aria-label', L.percent(pct, BK.lang));
+    this.live = live;
     return live;
   };
-  BK.glyph = (host, opts) => new Glyph(host, opts);
-
-  /* ---------- panel ---------- */
-  function Panel(host, opts) {
-    this.host = host;
-    this.s = Object.assign({
-      level: 76, charging: true, low: false, theme: 'dark', material: 'liquid', minutes: 18,
-      health: 94, cycles: 212, temp: 31.4, limit: 80, onChange: null, onSettings: null, onQuit: null,
-    }, opts);
-    host.innerHTML = `<div class="bk-panel">
-      <div class="bk-bg" aria-hidden="true"><i class="m frosted"></i><i class="m liquid"></i><i class="m classic"></i></div>
-      <svg class="bk-edge" aria-hidden="true" preserveAspectRatio="none"></svg>
-      <div class="bk-in">
-        <div class="bk-tb">
-          <button type="button" class="bk-ib bk-gear">${icon('gear')}</button>
-          <div class="bk-quit">
-            <button type="button" class="bk-ib bk-power">${icon('power')}</button>
-            <button type="button" class="bk-ib bk-yes">${icon('check')}</button>
-            <button type="button" class="bk-ib bk-no">${icon('xmark')}</button>
-          </div>
-        </div>
-        <div class="bk-hero"><div class="bk-hg"></div><div class="bk-pill-slot" aria-live="polite"></div></div>
-        <div class="bk-cards">
-          <section><h3 class="bk-sech" data-k="energy"></h3>
-            <div class="bk-card">
-              <button type="button" class="bk-row bk-mode" data-mode="auto"><span class="bk-badge t">${icon('batt100')}</span><span class="bk-rt" data-k="auto"></span><span class="bk-chk">${icon('check')}</span></button>
-              <div class="bk-div"></div>
-              <button type="button" class="bk-row bk-mode" data-mode="low"><span class="bk-badge t">${icon('leaf')}</span><span class="bk-rt" data-k="lowpower"></span><span class="bk-chk">${icon('check')}</span></button>
-            </div>
-          </section>
-          <section><h3 class="bk-sech" data-k="details"></h3>
-            <div class="bk-card">
-              <div class="bk-row"><span class="bk-badge t b-clock">${icon('clock')}</span><span class="bk-rt" data-k="remaining"></span><span class="bk-rv" data-v="remaining"></span></div><div class="bk-div"></div>
-              <div class="bk-row"><span class="bk-badge t" style="--c:${C.health}">${icon('heart')}</span><span class="bk-rt" data-k="health"></span><span class="bk-rv" data-v="health"></span></div><div class="bk-div"></div>
-              <div class="bk-row"><span class="bk-badge t" style="--c:${C.cycles}">${icon('cycle')}</span><span class="bk-rt" data-k="cycles"></span><span class="bk-rv" data-v="cycles"></span></div><div class="bk-div"></div>
-              <div class="bk-row"><span class="bk-badge t b-temp">${icon('thermo')}</span><span class="bk-rt" data-k="temp"></span><span class="bk-rv" data-v="temp"></span></div><div class="bk-div"></div>
-              <div class="bk-row"><span class="bk-badge t" style="--c:${C.limit}">${icon('shield')}</span><span class="bk-rt" data-k="limit"></span><span class="bk-rv" data-v="limit"></span></div>
-            </div>
-          </section>
-        </div>
-      </div>
-    </div>`;
-    const q = s => host.querySelector(s);
-    this.el = q('.bk-panel'); this.edge = q('.bk-edge'); this.pillSlot = q('.bk-pill-slot');
-    this.glyph = BK.glyph(q('.bk-hg'), { variant: 'hero', number: false, level: this.s.level, charging: this.s.charging, low: this.s.low, theme: this.s.theme });
-    this.pillKey = null;
-    new ResizeObserver(() => this.drawEdge()).observe(this.el);
-    q('.bk-gear').addEventListener('click', () => this.s.onSettings && this.s.onSettings());
-    const quit = q('.bk-quit');
-    let quitTimer = 0;
-    const setQuit = on => { quit.classList.toggle('confirm', on); clearTimeout(quitTimer); if (on) quitTimer = setTimeout(() => quit.classList.remove('confirm'), 3000); };
-    q('.bk-power').addEventListener('click', () => setQuit(true));
-    q('.bk-no').addEventListener('click', () => setQuit(false));
-    q('.bk-yes').addEventListener('click', () => { setQuit(false); this.s.onQuit && this.s.onQuit(); });
-    host.querySelectorAll('.bk-mode').forEach(b => b.addEventListener('click', () => {
-      const low = b.dataset.mode === 'low';
-      if (low === this.s.low || this.busy) return;
-      // isChangingMode: the other row dims while the system switches
-      this.busy = true; this.el.classList.add('busy');
-      this.set({ low });
-      setTimeout(() => { this.busy = false; this.el.classList.remove('busy'); }, 650);
-      if (this.s.onChange) this.s.onChange(this.s);
-    }));
-    this.render();
-    document.addEventListener('bk-lang', () => this.render());
-  }
-  Panel.prototype.set = function (p) { Object.assign(this.s, p); this.render(); };
-  // 0.5 pt border plus Liquid's 1 pt light lip, drawn as vectors so they stay sharp at any zoom
-  Panel.prototype.drawEdge = function () {
-    const w = this.el.offsetWidth, h = this.el.offsetHeight;
-    if (!w || !h) return;
-    if (this.edgeSize !== w + 'x' + h) {
-      this.edgeSize = w + 'x' + h;
-      const id = 'bke' + (this.eid || (this.eid = ++gid));
-      this.edge.setAttribute('viewBox', `0 0 ${w} ${h}`);
-      this.edge.innerHTML = `<defs><linearGradient id="${id}" gradientUnits="userSpaceOnUse" x1="0" y1="0" x2="0" y2="${h}">
-          <stop offset="0" class="s0"/><stop offset=".35" stop-color="#fff" stop-opacity="0"/>
-          <stop offset=".70" stop-color="#000" stop-opacity="0"/><stop offset="1" class="s1"/></linearGradient></defs>
-        <rect class="lip" x="1" y="1" width="${w - 2}" height="${h - 2}" rx="21" fill="none" stroke="url(#${id})" stroke-width="1"/>
-        <rect class="bd" x=".25" y=".25" width="${w - .5}" height="${h - .5}" rx="21.75" fill="none" stroke-width=".5"/>`;
-    }
+  BK.glyph = (host, opts) => {
+    const g = new Glyph(host, opts || {});
+    return { set: p => g.set(p) };
   };
-  Panel.prototype.render = function () {
-    const s = this.s, T = APP_TEXT[BK.lang], el = this.el, theme = s.theme;
-    el.className = `bk-panel ${theme} ${s.material}${this.busy ? ' busy' : ''}`;
-    el.style.setProperty('--blue', sys.blue(theme)); el.style.setProperty('--red', sys.red(theme));
-    el.querySelectorAll('[data-k]').forEach(n => { n.textContent = T[n.dataset.k]; });
-    const g = el.querySelector('.bk-gear'), p = el.querySelector('.bk-power');
-    g.setAttribute('aria-label', T.settings); g.title = T.settings;
-    p.setAttribute('aria-label', T.quit); p.title = T.quit;
-    el.querySelector('.bk-yes').setAttribute('aria-label', T.quitConfirm); el.querySelector('.bk-no').setAttribute('aria-label', T.cancel);
-    el.querySelectorAll('.bk-mode').forEach(b => {
-      const on = (b.dataset.mode === 'low') === s.low;
-      b.classList.toggle('on', on); b.setAttribute('aria-pressed', String(on));
-      b.style.setProperty('--c', b.dataset.mode === 'low' ? C.pillYellow : 'var(--blue)');
-    });
-    const v = {
-      remaining: s.charging ? T.toFull(s.minutes) : T.toEmpty(s.minutes),
-      health: s.health + '%', cycles: String(s.cycles), temp: s.temp.toFixed(1) + '°C', limit: s.limit + '%',
-    };
-    el.querySelectorAll('[data-v]').forEach(n => { n.textContent = v[n.dataset.v]; });
-    // hero pill: Low Power beats critical, critical beats charging (heroAccentState)
-    const key = s.low ? 'low' : s.level <= 20 ? 'critical' : s.charging ? 'charging' : null;
-    const pill = { low: ['leaf', C.pillYellow, T.low], critical: ['warn', C.pillRed, T.critical], charging: ['bolt', C.green, T.charging] }[key];
-    const text = pill ? pill[2] : '';
-    if (key !== this.pillKey || this.pillText !== text) {
-      const old = this.pillSlot.querySelector('.bk-pill:not(.out)');
-      if (old) { old.classList.add('out'); setTimeout(() => old.remove(), 260); }
-      if (pill) {
-        const n = document.createElement('span');
-        n.className = 'bk-pill in'; n.style.setProperty('--c', pill[1]);
-        n.innerHTML = `${icon(pill[0])}<span>${pill[2]}</span>`;
-        this.pillSlot.appendChild(n);
-        requestAnimationFrame(() => requestAnimationFrame(() => n.classList.remove('in')));
-      }
-      this.pillKey = key; this.pillText = text;
-    }
-    this.glyph.set({ level: s.level, charging: s.charging, low: s.low, theme });
-    this.drawEdge();
-  };
-  BK.panel = (host, opts) => new Panel(host, opts);
 
   /* ---------- CSS ---------- */
-  const T = '.7s cubic-bezier(.3,.1,.2,1)';   // morph timing for theme and material changes
   const css = `
   .bk-i{display:block;width:100%;height:100%}
   .bk-glyph{display:block;width:100%;height:auto;overflow:visible}
-  .bk-glyph .tip,.bk-glyph .trk{transition:fill ${T}}
-  .bk-glyph .num{font:700 11px "SF Pro Rounded",ui-rounded,-apple-system,BlinkMacSystemFont,system-ui,sans-serif;font-variant-numeric:tabular-nums;fill:#000}
-
-  .bk-panel{--fg:rgba(255,255,255,.85);--fg2:rgba(255,255,255,.55);--card:rgba(255,255,255,.05);--cardB:rgba(255,255,255,.06);
-    --btn:rgba(255,255,255,.16);--btnB:rgba(255,255,255,.18);--div:rgba(255,255,255,.07);--hl:255,255,255;
-    position:relative;width:320px;max-width:100%;height:608px;border-radius:22px;overflow:hidden;color:var(--fg);
-    font-family:-apple-system,BlinkMacSystemFont,"SF Pro Text",system-ui,"Segoe UI",Roboto,sans-serif;-webkit-font-smoothing:antialiased;text-align:left;letter-spacing:0;
-    box-shadow:0 0 0 .5px rgba(0,0,0,.22),0 14px 44px rgba(0,0,0,.34),0 2px 8px rgba(0,0,0,.14);transition:color ${T},box-shadow ${T}}
-  .bk-panel.light{--fg:rgba(0,0,0,.85);--fg2:rgba(0,0,0,.5);--card:rgba(255,255,255,.72);--cardB:rgba(0,0,0,.06);
-    --btn:rgba(0,0,0,.07);--btnB:rgba(0,0,0,.10);--div:rgba(0,0,0,.07);--hl:0,0,0;box-shadow:0 0 0 .5px rgba(0,0,0,.12),0 14px 44px rgba(0,0,0,.22),0 2px 8px rgba(0,0,0,.08)}
-
-  /* materials: one layer each, cross-faded so a style change morphs instead of jumping */
-  .bk-bg{position:absolute;inset:0;border-radius:inherit}
-  .bk-bg .m{position:absolute;inset:0;border-radius:inherit;opacity:0;visibility:hidden;
-    transition:opacity ${T},visibility 0s linear .7s,background-color ${T},-webkit-backdrop-filter ${T},backdrop-filter ${T}}
-  .bk-panel.frosted .m.frosted,.bk-panel.liquid .m.liquid,.bk-panel.classic .m.classic{opacity:1;visibility:visible;
-    transition:opacity ${T},visibility 0s,background-color ${T},-webkit-backdrop-filter ${T},backdrop-filter ${T}}
-  .bk-bg .m:before,.bk-bg .m:after{content:"";position:absolute;inset:0;border-radius:inherit;pointer-events:none;transition:opacity ${T}}
-  /* Frosted: .popover material + a soft white veil from the top */
-  .m.frosted{background-color:rgba(42,42,46,.72);-webkit-backdrop-filter:blur(26px) saturate(1.6);backdrop-filter:blur(26px) saturate(1.6)}
-  .light .m.frosted{background-color:rgba(244,244,246,.72)}
-  .m.frosted:before{background:linear-gradient(rgba(255,255,255,.06),rgba(255,255,255,0))}
-  .m.frosted:after{background:linear-gradient(rgba(255,255,255,.18),rgba(255,255,255,0));opacity:0}
-  .light .m.frosted:before{opacity:0}.light .m.frosted:after{opacity:1}
-  /* Liquid: .fullScreenUI (much clearer), thin top sheen, bottom vignette; the light lip lives in the edge svg */
-  .m.liquid{background-color:rgba(22,22,26,.40);-webkit-backdrop-filter:blur(18px) saturate(2) brightness(.86);backdrop-filter:blur(18px) saturate(2) brightness(.86)}
-  .light .m.liquid{background-color:rgba(255,255,255,.26);-webkit-backdrop-filter:blur(18px) saturate(1.9) brightness(1.08);backdrop-filter:blur(18px) saturate(1.9) brightness(1.08)}
-  .m.liquid:before{background:linear-gradient(rgba(255,255,255,.11),rgba(255,255,255,0) 12%)}
-  .m.liquid:after{background:linear-gradient(rgba(0,0,0,0) 80%,rgba(0,0,0,.08))}
-  /* Classic: window background colour, no glass */
-  .m.classic{background-color:#262626}.light .m.classic{background-color:#ececec}
-
-  .bk-edge{position:absolute;inset:0;width:100%;height:100%;pointer-events:none;z-index:2}
-  .bk-edge .lip{opacity:0;transition:opacity ${T}}
-  .bk-panel.liquid .bk-edge .lip{opacity:1}
-  .bk-edge .s0{stop-color:#fff;stop-opacity:.40}.bk-edge .s1{stop-color:#000;stop-opacity:.20}
-  .light .bk-edge .s0{stop-opacity:.60}.light .bk-edge .s1{stop-opacity:.10}
-  .bk-edge .bd{stroke:rgba(255,255,255,.08);transition:stroke ${T}}
-  .light .bk-edge .bd{stroke:rgba(0,0,0,.08)}
-
-  .bk-in{position:relative;z-index:1;height:100%;display:flex;flex-direction:column}
-  .bk-tb{display:flex;justify-content:space-between;align-items:center;padding:16px 16px 0}
-  .bk-ib{all:unset;box-sizing:border-box;width:28px;height:28px;border-radius:50%;display:grid;place-items:center;color:var(--fg);cursor:pointer;
-    background:var(--btn);box-shadow:inset 0 0 0 .5px var(--btnB);transition:transform .18s,opacity .18s,background ${T},color ${T},box-shadow ${T}}
-  .bk-ib:active{transform:scale(.92)}
-  .bk-ib:focus-visible{outline:2px solid var(--blue);outline-offset:2px}
-  .bk-ib .bk-i{width:15px;height:15px}
-  .bk-quit{display:flex;gap:6px;position:relative;height:28px}
-  .bk-quit .bk-yes,.bk-quit .bk-no{display:none}
-  .bk-quit.confirm .bk-power{display:none}
-  .bk-quit.confirm .bk-yes,.bk-quit.confirm .bk-no{display:grid;animation:bk-in .3s cubic-bezier(.2,.9,.3,1)}
-  .bk-yes{background:#ff3b30;box-shadow:none;color:#fff}
-  .bk-no .bk-i{width:12px;height:12px}.bk-yes .bk-i{width:14px;height:14px}
-  .bk-hero{display:flex;flex-direction:column;align-items:center;gap:8px;padding:12px 0 8px}
-  .bk-hg{width:124px;height:91px;display:flex;align-items:center}
-  .bk-pill-slot{height:24px;display:grid;place-items:center}
-  .bk-pill-slot > *{grid-area:1/1}
-  .bk-pill{display:inline-flex;align-items:center;gap:6px;height:24px;padding:0 10px;border-radius:12px;color:var(--c);white-space:nowrap;
-    font:600 12px/1 -apple-system,BlinkMacSystemFont,system-ui,"Segoe UI",sans-serif;
-    background:color-mix(in srgb,var(--c) 15%,transparent);box-shadow:inset 0 0 0 1px color-mix(in srgb,var(--c) 30%,transparent);
-    transition:opacity .26s,transform .36s cubic-bezier(.2,.9,.3,1)}
-  .bk-pill .bk-i{width:11px;height:11px}
-  .bk-pill.in,.bk-pill.out{opacity:0;transform:scale(.9)}
-  .bk-cards{display:flex;flex-direction:column;gap:12px;padding:12px 16px 0}
-  .bk-sech{margin:0 0 8px;padding-left:4px;font:600 11px/13px -apple-system,BlinkMacSystemFont,system-ui,"Segoe UI",sans-serif;letter-spacing:.6px;text-transform:uppercase;color:var(--fg2);transition:color ${T}}
-  .bk-card{border-radius:12px;background:var(--card);box-shadow:inset 0 0 0 .5px var(--cardB);overflow:hidden;transition:background ${T},box-shadow ${T}}
-  .bk-row{all:unset;box-sizing:border-box;width:100%;height:48px;display:flex;align-items:center;gap:12px;padding:0 12px;
-    font:500 13px/16px -apple-system,BlinkMacSystemFont,system-ui,"Segoe UI",sans-serif}
-  button.bk-row{cursor:pointer;transition:background .18s,opacity .18s}
-  button.bk-row:hover{background:rgba(var(--hl),.04)}button.bk-row:active{background:rgba(var(--hl),.08)}
-  button.bk-row:focus-visible{outline:2px solid var(--blue);outline-offset:-2px;border-radius:12px}
-  .bk-panel.busy .bk-mode:not(.on){opacity:.5}
-  .bk-badge{width:28px;height:28px;border-radius:6.5px;flex:none;display:grid;place-items:center}
-  .bk-badge.t{color:var(--c);background:color-mix(in srgb,var(--c) 18%,transparent)}
-  .bk-badge .bk-i{width:15px;height:15px}
-  .bk-mode[data-mode="auto"] .bk-badge{--c:var(--blue)}.bk-mode[data-mode="low"] .bk-badge{--c:${C.pillYellow}}
-  .b-clock{--c:var(--blue)}.b-temp{--c:var(--red)}
-  .bk-rt{flex:1;min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;color:var(--fg);transition:color ${T}}
-  .bk-rv{color:var(--fg2);font-variant-numeric:tabular-nums;white-space:nowrap;transition:color ${T}}
-  .bk-chk{width:13px;height:13px;color:var(--c);opacity:0;transform:scale(.7);transition:opacity .2s,transform .36s cubic-bezier(.3,1.25,.5,1)}
-  .bk-mode.on .bk-chk{opacity:1;transform:none}
-  .bk-div{height:.5px;background:var(--div);margin-left:52px;transition:background ${T}}
-  @keyframes bk-in{from{opacity:0;transform:scale(.9)}to{opacity:1;transform:none}}
-  @media (prefers-reduced-motion:reduce){.bk-pill,.bk-chk,.bk-ib{transition:none}.bk-quit.confirm .bk-yes,.bk-quit.confirm .bk-no{animation:none}}`;
+  .bk-glyph .sh{mix-blend-mode:plus-lighter}
+  .bk-glyph .num{font:700 11px "SF Pro Rounded",ui-rounded,-apple-system,BlinkMacSystemFont,system-ui,sans-serif;font-variant-numeric:tabular-nums;fill:#000}`;
 
   BK.init = function (dict) {
-    DICT = dict;
-    const st = document.createElement('style'); st.textContent = css; document.head.appendChild(st);
+    DICT = dict || { de: {}, en: {} };
+    if (!document.getElementById('bk-kit-css')) {
+      const st = document.createElement('style'); st.id = 'bk-kit-css'; st.textContent = css; document.head.appendChild(st);
+    }
     injectSprite();
     document.addEventListener('click', e => { const b = e.target.closest('[data-lang]'); if (b) BK.setLang(b.dataset.lang, true); });
     BK.setLang(BK.lang, false);

@@ -1,0 +1,353 @@
+/* Bettery page: a Mac desktop. Fixed wallpaper, the navigation is the menu bar, the popup hangs
+   from the tray icon, sections are glass sheets. The app replicas (popup, settings window,
+   banners) bring their own CSS. Dark only. */
+
+:root{
+  color-scheme:dark;
+  --bar-h:36px;
+
+  /* text */
+  --text:rgba(255,255,255,.92);
+  --text-2:rgba(255,255,255,.62);
+  --text-3:rgba(255,255,255,.55);
+
+  /* surfaces: sheet -> tile -> control, as in the app */
+  --veil:rgba(18,18,24,.62);
+  --edge:rgba(255,255,255,.14);
+  --tile:rgba(255,255,255,.06);
+  --track:rgba(255,255,255,.08);
+  --pill:rgba(255,255,255,.25);
+  --solid:#1c1c1e;
+  --r-sheet:32px;
+  --r-tile:14px;
+
+  /* app colours (macOS system colours, dark appearance); only where the app uses them */
+  --green:#30d158;--yellow:#ffd60a;--orange:#ff9f0a;--red:#ff453a;--blue:#0a84ff;
+  --pink:#ff375f;--purple:#bf5af2;--teal:#40c8e0;--gray:#8e8e93;
+  --focus:#0a84ff;
+
+  /* type: rounded for headlines (the font of the number in the battery icon), system for text */
+  --rounded:ui-rounded,"SF Pro Rounded",-apple-system,BlinkMacSystemFont,system-ui,sans-serif;
+  --sans:-apple-system,BlinkMacSystemFont,"SF Pro Text",system-ui,"Segoe UI",Roboto,sans-serif;
+
+  /* spacing on the app's 4/8/12/16/20/24/32 grid */
+  --gap-section:clamp(24px,4vw,48px);
+  --pad-sheet:clamp(24px,4vw,56px);
+
+  /* wallpaper colour fields: ember top right, rose, blue left, violet below, on the night base.
+     Dimmed so white text keeps 4.5:1 everywhere. Sheets reuse this, fixed to the viewport. */
+  --wall:
+    radial-gradient(54% 62% at 97% -8%,rgba(255,160,72,.5),rgba(255,122,61,.27) 36%,rgba(255,106,136,.1) 62%,transparent 80%),
+    radial-gradient(40% 44% at 68% 30%,rgba(255,106,136,.15),transparent 72%),
+    radial-gradient(50% 64% at -6% 38%,rgba(47,107,255,.34),transparent 72%),
+    radial-gradient(64% 50% at 40% 110%,rgba(141,77,255,.4),transparent 72%),
+    linear-gradient(135deg,#070b2a,#170f4a 50%,#34124f);
+  /* the picture on top of the fields: lit ridges sweeping up towards the ember */
+  --wall-art:url("data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 1600 1000'><defs><linearGradient id='a' x1='.42' y1='0' x2='.58' y2='1'><stop offset='0' stop-color='%23ff9a5c' stop-opacity='.36'/><stop offset='.5' stop-color='%23ff6a88' stop-opacity='0'/></linearGradient><linearGradient id='b' x1='.42' y1='0' x2='.58' y2='1'><stop offset='0' stop-color='%236f7dff' stop-opacity='.3'/><stop offset='.55' stop-color='%232f6bff' stop-opacity='0'/></linearGradient><linearGradient id='c' x1='.42' y1='0' x2='.58' y2='1'><stop offset='0' stop-color='%23a877ff' stop-opacity='.34'/><stop offset='.7' stop-color='%238d4dff' stop-opacity='0'/></linearGradient><filter id='s' x='-5%25' y='-5%25' width='110%25' height='110%25'><feGaussianBlur stdDeviation='1.6'/></filter></defs><g filter='url(%23s)'><path d='M-60 520C260 360 640 500 1010 310S1480 20 1660 70V1060H-60Z' fill='url(%23a)'/><path d='M-60 740C240 590 600 770 960 590S1440 330 1660 400V1060H-60Z' fill='url(%23b)'/><path d='M-60 930C300 800 660 960 1010 810S1460 640 1660 690V1060H-60Z' fill='url(%23c)'/></g></svg>");
+  /* fine grain against banding in the dark gradients */
+  --wall-grain:url("data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' width='160' height='160'><filter id='n'><feTurbulence type='fractalNoise' baseFrequency='.85' numOctaves='2' stitchTiles='stitch'/><feColorMatrix values='0 0 0 0 1 0 0 0 0 1 0 0 0 0 1 .07 0 0 0 0'/></filter><rect width='100%25' height='100%25' filter='url(%23n)'/></svg>");
+}
+@media (pointer:coarse){:root{--bar-h:44px}}
+
+/* ---------- base ---------- */
+html{background:#070b2a;-webkit-text-size-adjust:100%;text-size-adjust:100%}
+body{margin:0;min-width:320px;font:17px/1.5 var(--sans);color:var(--text-2);font-variant-numeric:tabular-nums;
+  -webkit-font-smoothing:antialiased;-moz-osx-font-smoothing:grayscale}
+/* the desk: one fixed picture behind everything; body itself stays transparent */
+body::before{content:"";position:fixed;z-index:-1;inset:0;
+  background:var(--wall-grain),var(--wall-art) 100% 0/cover no-repeat,var(--wall)}
+@supports (height:100lvh){body::before{bottom:auto;height:100lvh}}
+
+h1,h2,h3,p{margin:0}
+h1,h2{font-family:var(--rounded);font-weight:700;letter-spacing:-.03em;color:var(--text);text-wrap:balance;overflow-wrap:break-word}
+h1{font-size:clamp(44px,6.4vw,84px);line-height:1.02}
+h1 span{display:block}   /* one sentence each, set by site.js */
+h2{font-size:clamp(32px,4.2vw,52px);line-height:1.06}
+h3{font:600 17px/1.3 var(--sans);color:var(--text)}
+.lead{font-size:clamp(18px,1.7vw,21px);line-height:1.45}
+.small{font-size:14px;line-height:1.45}
+/* long German words in headlines on phones */
+@media (max-width:519px){h2{font-size:28px;-webkit-hyphens:auto;hyphens:auto;hyphenate-limit-chars:14 6 6}}
+
+:focus-visible{outline:2px solid var(--focus);outline-offset:2px}
+/* sections take focus as scroll targets, without a ring */
+section:focus,main:focus{outline:none}
+
+/* skip link: first tab stop, shown only while it has focus */
+.skip{position:fixed;z-index:30;top:-100px;left:max(12px,env(safe-area-inset-left));padding:8px 14px;border-radius:10px;
+  font:600 14px/1.3 var(--sans);color:var(--text);text-decoration:none;background:var(--solid);box-shadow:inset 0 0 0 .5px var(--edge),0 8px 24px rgba(0,0,0,.4)}
+.skip:focus{top:6px}
+
+.wrap{box-sizing:border-box;width:100%;max-width:1200px;margin-inline:auto;
+  padding-left:max(20px,env(safe-area-inset-left));padding-right:max(20px,env(safe-area-inset-right))}
+
+/* ---------- menu bar ---------- */
+.menubar{position:sticky;top:0;z-index:20;height:var(--bar-h);margin-bottom:calc(-1 * var(--bar-h));
+  font:500 13px/1 var(--sans);font-variant-numeric:tabular-nums;color:var(--text)}
+/* clear at the very top, glass once the page has scrolled */
+.menubar::before{content:"";position:absolute;inset:0;z-index:-1;opacity:0;transition:opacity .2s ease-out;
+  background:rgba(24,24,28,.6);box-shadow:0 .5px 0 rgba(255,255,255,.12);
+  -webkit-backdrop-filter:blur(24px) saturate(1.8);backdrop-filter:blur(24px) saturate(1.8)}
+.menubar.is-glass::before{opacity:1}
+.menubar-row{display:flex;align-items:center;justify-content:space-between;gap:12px;height:100%}
+.mb-menus,.mb-status{display:flex;align-items:center}
+.mb-menus{min-width:0}
+.mb-status{gap:8px;flex:none}
+.mb-item{box-sizing:border-box;display:inline-flex;align-items:center;height:24px;padding:0 10px;border-radius:7px;
+  color:inherit;text-decoration:none;white-space:nowrap}
+.mb-app{font-weight:700;margin-left:-10px}
+.mb-link{display:none}
+.mb-link[aria-current="true"]{background:rgba(255,255,255,.14)}
+@media (hover:hover){.mb-item:hover{background:rgba(255,255,255,.12)}}
+
+/* language: two small segments, track and pill like the app's pickers */
+.lang{display:flex;padding:2px;border-radius:7px;background:var(--track)}
+.lang button{box-sizing:border-box;position:relative;height:18px;min-width:27px;margin:0;padding:0 5px;border:0;border-radius:5px;
+  background:none;color:var(--text-2);font:600 11px/1 var(--sans);letter-spacing:.02em;cursor:pointer;
+  -webkit-appearance:none;appearance:none;-webkit-tap-highlight-color:transparent;transition:background-color .2s,color .2s}
+.lang button::after{content:"";position:absolute;inset:-9px -1px}   /* taller hit area */
+.lang button[aria-pressed="true"]{background:var(--pill);color:var(--text);
+  box-shadow:inset 0 .5px 0 rgba(255,255,255,.35),0 1px 2px rgba(0,0,0,.2)}
+
+/* tray icon: lit while its popup is open, as in macOS */
+.tray{margin:0;padding:0 6px;border:0;background:none;font:inherit;cursor:pointer;
+  -webkit-appearance:none;appearance:none;-webkit-tap-highlight-color:transparent}
+.tray[aria-expanded="true"],.tray[aria-expanded="true"]:hover{background:rgba(255,255,255,.24)}
+.tray-glyph{display:block;width:31.5px}
+.clock{padding-left:2px;white-space:nowrap}
+.clock-date{display:none;margin-right:.55em}
+@media (pointer:coarse){
+  .mb-item{height:32px}
+  .lang button{height:24px;min-width:32px}
+}
+
+/* ---------- hero: popup first, text below ---------- */
+.hero{--pop-room:calc(var(--pop-h,546px) + 32px);
+  box-sizing:border-box;position:relative;min-height:max(100vh,700px);min-height:max(100svh,700px);
+  padding:calc(var(--bar-h) + 8px + var(--pop-room)) 0 48px}
+/* Never fade, filter or clip this host or its ancestors: the popup's glass needs the backdrop. */
+.hero-popup{position:absolute;z-index:5;top:calc(var(--bar-h) + 8px);left:0;width:320px}
+.hero-text{display:flex;flex-direction:column;align-items:flex-start}
+.hero-text .lead{max-width:62ch;margin-top:20px}
+.hero-text .capsule{margin-top:24px}
+.try{align-self:stretch;margin-top:40px}
+.try-label{font-size:14px;line-height:1.45;font-weight:600;color:var(--text)}
+.hint{margin-top:12px}
+
+/* status capsule: quiet glass, not a button */
+.capsule{box-sizing:border-box;display:inline-flex;align-items:center;min-height:32px;padding:5px 14px;border-radius:16px;
+  font-size:14px;line-height:1.45;font-weight:500;color:var(--text);
+  background:var(--track);box-shadow:inset 0 0 0 .5px var(--edge);
+  -webkit-backdrop-filter:blur(20px) saturate(1.6);backdrop-filter:blur(20px) saturate(1.6)}
+
+/* scenario switches: one choice out of four */
+.seg{display:grid;grid-template-columns:1fr 1fr;gap:2px;margin-top:12px;padding:4px;border-radius:14px;
+  background:var(--track);box-shadow:inset 0 0 0 .5px rgba(255,255,255,.06);
+  -webkit-backdrop-filter:blur(20px) saturate(1.6);backdrop-filter:blur(20px) saturate(1.6)}
+.seg button{box-sizing:border-box;min-height:36px;margin:0;padding:6px 16px;border:0;border-radius:10px;background:none;
+  color:var(--text-2);font:500 14px/1.3 var(--sans);white-space:nowrap;cursor:pointer;
+  -webkit-appearance:none;appearance:none;-webkit-tap-highlight-color:transparent;transition:background-color .2s,color .2s}
+.seg button[aria-checked="true"]{background:var(--pill);color:var(--text);font-weight:600;
+  box-shadow:inset 0 .5px 0 rgba(255,255,255,.4),inset 0 0 0 .5px rgba(255,255,255,.08),0 1px 3px rgba(0,0,0,.2)}
+@media (hover:hover){.seg button:not([aria-checked="true"]):hover{background:rgba(255,255,255,.1)}}
+@media (pointer:coarse){.seg button{min-height:44px}}
+
+/* ---------- sections: glass sheets on the desk ---------- */
+.section{margin-top:var(--gap-section);scroll-margin-top:calc(var(--bar-h) + 16px)}
+.hero + .section{margin-top:0}
+/* The wallpaper's colour fields again, fixed to the viewport, under a dark veil: reads as
+   blurred glass without a backdrop-filter on these large surfaces. */
+.sheet{display:grid;grid-template-columns:minmax(0,1fr);gap:clamp(24px,3.2vw,40px);
+  padding:var(--pad-sheet);border-radius:var(--r-sheet);
+  background:linear-gradient(var(--veil),var(--veil)),var(--wall);background-attachment:fixed;
+  box-shadow:inset 0 0 0 .5px var(--edge),0 32px 64px -48px rgba(0,0,0,.7)}
+/* iOS ignores fixed backgrounds */
+@supports (-webkit-touch-callout:none){.sheet{background:rgba(22,22,28,.86)}}
+.sheet-text{max-width:62ch}
+.sheet-text p{margin-top:16px}
+.sheet--narrow{max-width:700px;margin-inline:auto}
+
+/* Room for a demo. Block-level and full width; gone while empty. */
+.demo{min-width:0}
+.demo:empty{display:none}
+.sheet--narrow + .demo{margin-top:var(--gap-section)}
+
+/* page tile inside a sheet */
+.tile-grid{display:grid;grid-template-columns:minmax(0,1fr);gap:12px;margin:0;padding:0;list-style:none}
+.tile-card{padding:20px;border-radius:var(--r-tile);background:var(--tile)}
+.tile-card p{font-size:14px;line-height:1.45}
+.tile-card h3 + p{margin-top:4px}
+
+.points{margin:24px 0 0;padding:0;list-style:none;color:var(--text)}
+.points li{padding:12px 0;border-top:.5px solid var(--edge)}
+.points li:last-child{padding-bottom:0}
+.foot{color:var(--text-3)}
+
+/* symbols in the app's colours */
+.sym{display:block;flex:none;width:22px;height:22px}
+.sym:empty{display:none}
+.sym--green{color:var(--green)}.sym--blue{color:var(--blue)}.sym--gray{color:var(--gray)}
+.sym--purple{color:var(--purple)}.sym--orange{color:var(--orange)}.sym--teal{color:var(--teal)}
+
+/* ---------- menu bar: three states of the icon, then the two settings that shape it ---------- */
+.states{display:grid;grid-template-columns:minmax(0,1fr);margin:0}
+.state{display:flex;align-items:center;gap:20px;margin:0;padding:12px 0;border-top:.5px solid var(--edge)}
+.state:first-child{padding-top:0;border-top:0}
+.state:last-child{padding-bottom:0}
+/* the glyph's box has room on the left to centre the body; pull the body to the text edge */
+.state-glyph{flex:none;width:clamp(72px,22vw,88px);margin-left:-7px}
+.state figcaption{color:var(--text)}
+.pickers{display:grid;grid-template-columns:minmax(0,1fr);gap:24px;padding-top:clamp(24px,3.2vw,40px);border-top:.5px solid var(--edge)}
+.picker h3{font-size:14px;line-height:1.45}
+.picker-host{margin-top:12px}
+.picker .small{margin-top:12px}
+.mb-tip{max-width:62ch}
+/* three thumbnails side by side: a smaller glyph on the narrowest phones */
+@media (max-width:359px){.picker .bk-th-glyph{width:52px}}
+
+/* ---------- popup: the app's tile, enlarged, above its sentence ---------- */
+.tile-live:empty{display:none}
+.tile-live + p{margin-top:12px}
+.tile-card .bk-tile{gap:8px;padding:0;border-radius:0;background:none}
+.tile-card .bk-tile-head{gap:6px}
+.tile-card .bk-tile-sym{width:18px;height:18px}
+.tile-card .bk-tile-label{font-size:14px;line-height:18px}
+.tile-card .bk-tile-val{gap:3px}
+.tile-card .bk-tile-v{font-size:34px;line-height:41px;letter-spacing:.01em}
+.tile-card .bk-tile-u{font-size:20px;line-height:24px}
+.status h3 + .demo{margin-top:12px}
+.status-list{display:flex;flex-wrap:wrap;gap:8px;margin:0;padding:0;list-style:none}
+.status-list li{box-sizing:border-box;display:flex;align-items:center;gap:6px;min-height:36px;max-width:100%;padding:8px 14px;border-radius:18px;
+  background:var(--tile);font-size:14px;line-height:20px;font-weight:500;color:var(--text-2)}
+.status-list li[aria-current="true"]{background:rgba(255,255,255,.18);color:var(--text);
+  box-shadow:inset 0 .5px 0 rgba(255,255,255,.3),inset 0 0 0 .5px rgba(255,255,255,.08)}
+.status-sym{flex:none;width:16px;height:16px}
+
+/* ---------- energy mode: glyph above the picker ---------- */
+.energy-demo{display:flex;flex-direction:column;align-items:center;gap:32px}
+.energy-glyph{width:160px}
+.energy-picker{width:100%;max-width:420px}
+/* phones: the three German titles need every pixel; the longest may take two lines */
+@media (max-width:439px){
+  .energy-picker .bk-mp--large .bk-mp-seg{padding-inline:0}
+  .energy-picker .bk-mp--large .bk-mp-t{font-size:13px;white-space:normal;text-align:center}
+}
+@media (max-width:374px){.energy-picker .bk-mp--large .bk-mp-t{font-size:11px;line-height:14px}}
+.note{display:flex;align-items:flex-start;gap:16px}
+.note p{max-width:62ch}
+
+/* ---------- notifications ---------- */
+/* "Warn at": the row from the app's settings */
+.field{display:flex;align-items:center;gap:12px;min-height:36px;margin-top:24px;padding:10px 12px 10px 16px;
+  border-radius:var(--r-tile);background:var(--tile)}
+.field label{flex:1;min-width:0;color:var(--text)}
+.select{position:relative;display:inline-flex;flex:none}
+.select select{box-sizing:border-box;height:36px;margin:0;padding:0 32px 0 12px;border:0;border-radius:8px;
+  font:500 17px/1 var(--sans);font-variant-numeric:tabular-nums;color:var(--text);background:rgba(255,255,255,.12);
+  box-shadow:inset 0 .5px 0 rgba(255,255,255,.14),0 .5px 1.5px rgba(0,0,0,.3),0 0 0 .5px rgba(0,0,0,.12);
+  cursor:pointer;-webkit-appearance:none;appearance:none;-webkit-tap-highlight-color:transparent}
+.select option{color:#fff;background:#2c2c2e}
+.select-chev{position:absolute;right:9px;top:50%;width:14px;height:14px;margin-top:-7px;pointer-events:none;color:var(--text)}
+@media (hover:hover){.select select:not(:disabled):hover{background:rgba(255,255,255,.16)}}
+/* off while low-battery warnings are off, like the row in the settings window */
+.select select:disabled{color:var(--text-3);background:rgba(255,255,255,.06);cursor:default}
+.select select:disabled + .select-chev{color:var(--text-3)}
+@media (pointer:coarse){.select select{height:44px}}
+@media (max-width:359px){.field .sym{display:none}}
+/* A piece of the desk with the lights on: the banners are glass and need colour behind them.
+   No opacity, filter, mask or clip-path here or above, or their blur is gone. */
+/* Phones: it runs out to 8 px from the sheet's edge, so the banners keep a readable width. */
+.note-desk{box-sizing:border-box;display:grid;gap:12px;margin:0 calc(8px - var(--pad-sheet)) calc(8px - var(--pad-sheet));padding:16px;
+  border-radius:calc(var(--r-sheet) - 8px);
+  background:
+    radial-gradient(90% 80% at 100% 0%,rgba(255,138,76,.95),rgba(255,106,136,.6) 45%,transparent 75%),
+    radial-gradient(80% 90% at 0% 100%,rgba(47,107,255,.85),transparent 70%),
+    linear-gradient(135deg,#241a78,#5a2090 55%,#7d2a86);
+  box-shadow:inset 0 0 0 .5px var(--edge)}
+.note-slot{width:calc(100% - 16px);max-width:360px}
+.note-slot:nth-child(2){margin-left:8px}
+.note-slot:nth-child(3){margin-left:16px}
+
+/* ---------- settings: the window stands free on the desk ---------- */
+#demo-settings > .bk-set{margin-inline:auto}
+
+/* ---------- little things: plain points, no tiles ---------- */
+.extras{display:grid;grid-template-columns:minmax(0,1fr);gap:24px 32px;margin:0;padding:0;list-style:none}
+.extras li{padding-top:20px;border-top:.5px solid var(--edge)}
+.extras .sym{margin-bottom:12px}
+.extras p{margin-top:4px;font-size:14px;line-height:1.45}
+
+/* ---------- closing and footer ---------- */
+.closing{padding:clamp(72px,12vw,152px) 0 clamp(64px,9vw,112px);text-align:center;scroll-margin-top:var(--bar-h)}
+.closing .wrap{display:flex;flex-direction:column;align-items:center}
+.closing-glyph{width:clamp(112px,13vw,148px)}
+.closing h2{margin-top:16px}
+.closing .lead{margin-top:8px}
+.closing .capsule{margin-top:28px}
+.req{margin-top:16px;color:var(--text-2);text-wrap:balance}
+
+.footer{font-size:14px;line-height:1.45}
+.footer-row{display:flex;flex-wrap:wrap;justify-content:space-between;gap:8px 24px;
+  padding-top:20px;padding-bottom:max(24px,env(safe-area-inset-bottom));box-shadow:inset 0 .5px 0 var(--edge)}
+.footer-links{display:flex;gap:20px}
+.footer a{color:inherit;text-decoration-color:rgba(255,255,255,.3);text-underline-offset:3px}
+.footer-links a{text-decoration:none}
+@media (hover:hover){.footer a:hover{color:var(--text);text-decoration:underline}}
+
+/* ---------- wider screens ---------- */
+/* the three icon states side by side once their captions fit */
+@media (min-width:520px){
+  .states{grid-template-columns:repeat(3,minmax(0,1fr));gap:12px;max-width:480px}
+  .state,.state:first-child,.state:last-child{flex-direction:column;gap:8px;padding:0;border-top:0;text-align:center}
+  .state-glyph{width:100%;max-width:120px;margin-left:0}
+  .state figcaption{font-size:14px;line-height:1.3;color:var(--text-2)}
+}
+/* from 600 px */
+@media (min-width:600px){
+  .try{align-self:auto}
+  .seg{display:inline-grid}
+  .tile-grid,.extras{grid-template-columns:repeat(2,minmax(0,1fr))}
+  .note-desk{max-width:460px;margin:0;padding:clamp(20px,2.6vw,28px);border-radius:20px}
+  .note-slot{width:calc(100% - 24px)}
+  .note-slot:nth-child(2){margin-left:12px}
+  .note-slot:nth-child(3){margin-left:24px}
+}
+/* icon style has two choices, charging animation three: all five thumbnails end up one width */
+@media (min-width:760px){
+  .pickers{grid-template-columns:minmax(0,2fr) minmax(0,3fr);gap:32px}
+}
+/* four in a row wherever the text column is wide enough for the longest labels */
+@media (min-width:600px) and (max-width:899px),(min-width:1100px){
+  .seg{grid-template-columns:repeat(4,auto)}
+}
+
+/* ---------- from 900 px: text left, popup right under the tray ---------- */
+@media (min-width:900px){
+  .mb-link{display:inline-flex}
+  .clock-date{display:inline}
+  /* capped, so on tall screens the first sheet peeks in */
+  .hero{--pop-room:0px;display:flex;align-items:flex-start;min-height:clamp(700px,100vh,880px);min-height:clamp(700px,100svh,880px)}
+  .hero > .wrap{display:flex;align-items:center;min-height:min(100svh - var(--bar-h) - 56px,720px)}
+  .hero-text{max-width:46%}
+  .hero-text .lead{margin-top:24px}
+  .tile-grid,.extras{grid-template-columns:repeat(3,minmax(0,1fr))}
+  .sheet--split{grid-template-columns:minmax(0,1.25fr) minmax(0,1fr);align-items:center}
+  .sheet--split > *{grid-column:1 / -1}
+  .sheet--split > .sheet-text{grid-column:1}
+  .sheet--split > .demo{grid-column:2}
+  .sheet--split > .pickers{grid-column:1 / -1}
+  .states{margin-inline:auto}
+}
+
+/* ---------- fallbacks ---------- */
+@supports not ((backdrop-filter:blur(1px)) or (-webkit-backdrop-filter:blur(1px))){
+  .menubar::before{background:rgba(24,24,28,.94)}
+  .capsule,.seg{background:rgba(44,44,52,.9)}
+}
+@media (prefers-reduced-transparency:reduce){
+  .menubar::before,.sheet,.capsule,.seg{background:var(--solid);-webkit-backdrop-filter:none;backdrop-filter:none}
+  .tile-card{background:#2c2c2e}
+}
+@media (prefers-reduced-motion:reduce){
+  .menubar::before,.lang button,.seg button{transition:none}
+}

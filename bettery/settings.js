@@ -112,7 +112,7 @@
       const i = opts.findIndex(b => b.getAttribute('aria-checked') === 'true');
       const step = { ArrowRight: 1, ArrowDown: 1, ArrowLeft: -1, ArrowUp: -1 }[e.key];
       const to = e.key === 'Home' ? 0 : e.key === 'End' ? opts.length - 1 : step ? (i + step + opts.length) % opts.length : -1;
-      if (to < 0) return;
+      if (to < 0 || e.altKey || e.metaKey || e.ctrlKey) return;
       e.preventDefault();
       BK.store.set({ [key]: opts[to].dataset.v });
       opts[to].focus();
@@ -263,7 +263,7 @@
       const i = TABS.findIndex(t => t.id === current);
       const step = { ArrowDown: 1, ArrowRight: 1, ArrowUp: -1, ArrowLeft: -1 }[e.key];
       const to = e.key === 'Home' ? 0 : e.key === 'End' ? TABS.length - 1 : step ? (i + step + TABS.length) % TABS.length : -1;
-      if (to < 0) return;
+      if (to < 0 || e.altKey || e.metaKey || e.ctrlKey) return;
       e.preventDefault();
       selectTab(TABS[to].id, true);
     });
@@ -292,21 +292,23 @@
       heroSym.style.color = L.accentTint(st.accent) || '';
       heroText.textContent = line;
       hero.setAttribute('aria-label', BK.app('hero_accessibility').replace('%d', pct).replace('%@', line));
-      // controls
+      // controls; no writes to an open select unless its value changed
       switches.forEach(b => b.setAttribute('aria-checked', String(!!s[b.dataset.bkKey])));
-      selLang.value = lang;
-      [...selThr.options].forEach(o => { o.textContent = L.percent(+o.value, lang); });
-      selThr.value = String(s.lowThreshold);
-      selThr.disabled = !s.notifyLow;
+      if (selThr.value !== String(s.lowThreshold)) selThr.value = String(s.lowThreshold);
+      if (selThr.disabled !== !s.notifyLow) selThr.disabled = !s.notifyLow;
       if (+rng.value !== s.limit) rng.value = s.limit;
       rng.style.setProperty('--bk-p', (s.limit - 80) / 20);
       rng.setAttribute('aria-valuetext', limitText(s.limit));
       limitVal.textContent = limitText(s.limit);
+    }
+    // Language-dependent texts: on a language change and once at build, never on a store change.
+    function renderText() {
+      const lang = BK.lang;
+      applyText(root);
+      selLang.value = lang;
+      [...selThr.options].forEach(o => { o.textContent = L.percent(+o.value, lang); });
       ticks.forEach((t, k) => { t.textContent = limitText(LIMITS[k]); });
       q('.bk-about-ver').textContent = L.t('about_version', lang).replace('%@', VERSION).replace('%@', BUILD);
-    }
-    function renderText() {
-      applyText(root);
       render();
     }
 
@@ -407,7 +409,7 @@
   .bk-set-tab[aria-selected="true"]{background:var(--bk-t);font-weight:600}
   .bk-set-chip{flex:none;display:grid;place-items:center;width:22px;height:22px;border-radius:7px;color:#fff;
     box-shadow:inset 0 .5px 0 rgba(255,255,255,.25)}
-  .bk-set-chip .bk-i{width:13px;height:13px}
+  .bk-set-chip .bk-i{width:12px;height:12px}
   .bk-set-tabt{min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
   .bk-set-ver{margin-top:auto;padding:0 8px;font-size:11px;line-height:14px;color:var(--bk-3)}
 
@@ -490,6 +492,17 @@
   .bk-set-tab:focus-visible,.bk-sw:focus-visible,.bk-btn:focus-visible,.bk-pu-sel:focus-visible,.bk-rng:focus-visible{outline:2px solid #0a84ff;outline-offset:2px}
   .bk-tp-opt:focus-visible{outline:none}
   .bk-tp-opt:focus-visible .bk-tp-ring{outline:2px solid #0a84ff;outline-offset:2px}
+
+  /* touch: 44 px high hit areas, same look. The select grows invisibly; its frame moves to the wrapper. */
+  @media (pointer:coarse){
+    .bk-sw::after{content:"";position:absolute;left:-3px;right:-3px;top:-11px;bottom:-11px}
+    .bk-pu::before{content:"";position:absolute;inset:0;border-radius:8px;pointer-events:none;
+      background:rgba(255,255,255,.12);box-shadow:inset 0 .5px 0 rgba(255,255,255,.14),0 .5px 1.5px rgba(0,0,0,.3),0 0 0 .5px rgba(0,0,0,.12)}
+    .bk-pu:has(.bk-pu-sel:disabled)::before{background:rgba(255,255,255,.06)}
+    .bk-pu:has(.bk-pu-sel:focus-visible)::before{outline:2px solid #0a84ff;outline-offset:2px}
+    .bk-pu-sel,.bk-pu-sel:disabled{position:relative;height:44px;margin:-10px 0;background:transparent;box-shadow:none}
+    .bk-pu-sel:focus-visible{outline:none}
+  }
 
   /* narrow container: chip row on top, full width, height by content */
   .bk-set[data-layout="narrow"]{width:100%;height:auto;flex-direction:column;gap:8px}

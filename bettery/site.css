@@ -9,7 +9,7 @@
   /* text */
   --text:rgba(255,255,255,.92);
   --text-2:rgba(255,255,255,.62);
-  --text-3:rgba(255,255,255,.5);
+  --text-3:rgba(255,255,255,.55);
 
   /* surfaces: sheet -> tile -> control, as in the app */
   --veil:rgba(18,18,24,.62);
@@ -67,18 +67,23 @@ h3{font:600 17px/1.3 var(--sans);color:var(--text)}
 .lead{font-size:clamp(18px,1.7vw,21px);line-height:1.45}
 .small{font-size:14px;line-height:1.45}
 /* long German words in headlines on phones */
-@media (max-width:519px){h2{-webkit-hyphens:auto;hyphens:auto;hyphenate-limit-chars:14 6 6}}
+@media (max-width:519px){h2{font-size:28px;-webkit-hyphens:auto;hyphens:auto;hyphenate-limit-chars:14 6 6}}
 
 :focus-visible{outline:2px solid var(--focus);outline-offset:2px}
 /* sections take focus as scroll targets, without a ring */
-section:focus{outline:none}
+section:focus,main:focus{outline:none}
+
+/* skip link: first tab stop, shown only while it has focus */
+.skip{position:fixed;z-index:30;top:-100px;left:max(12px,env(safe-area-inset-left));padding:8px 14px;border-radius:10px;
+  font:600 14px/1.3 var(--sans);color:var(--text);text-decoration:none;background:var(--solid);box-shadow:inset 0 0 0 .5px var(--edge),0 8px 24px rgba(0,0,0,.4)}
+.skip:focus{top:6px}
 
 .wrap{box-sizing:border-box;width:100%;max-width:1200px;margin-inline:auto;
   padding-left:max(20px,env(safe-area-inset-left));padding-right:max(20px,env(safe-area-inset-right))}
 
 /* ---------- menu bar ---------- */
 .menubar{position:sticky;top:0;z-index:20;height:var(--bar-h);margin-bottom:calc(-1 * var(--bar-h));
-  font:500 13px/1 var(--sans);color:var(--text)}
+  font:500 13px/1 var(--sans);font-variant-numeric:tabular-nums;color:var(--text)}
 /* clear at the very top, glass once the page has scrolled */
 .menubar::before{content:"";position:absolute;inset:0;z-index:-1;opacity:0;transition:opacity .2s ease-out;
   background:rgba(24,24,28,.6);box-shadow:0 .5px 0 rgba(255,255,255,.12);
@@ -196,7 +201,7 @@ section:focus{outline:none}
 .picker h3{font-size:14px;line-height:1.45}
 .picker-host{margin-top:12px}
 .picker .small{margin-top:12px}
-.tip{max-width:62ch}
+.mb-tip{max-width:62ch}
 /* three thumbnails side by side: a smaller glyph on the narrowest phones */
 @media (max-width:359px){.picker .bk-th-glyph{width:52px}}
 
@@ -243,7 +248,10 @@ section:focus{outline:none}
   cursor:pointer;-webkit-appearance:none;appearance:none;-webkit-tap-highlight-color:transparent}
 .select option{color:#fff;background:#2c2c2e}
 .select-chev{position:absolute;right:9px;top:50%;width:14px;height:14px;margin-top:-7px;pointer-events:none;color:var(--text)}
-@media (hover:hover){.select select:hover{background:rgba(255,255,255,.16)}}
+@media (hover:hover){.select select:not(:disabled):hover{background:rgba(255,255,255,.16)}}
+/* off while low-battery warnings are off, like the row in the settings window */
+.select select:disabled{color:var(--text-3);background:rgba(255,255,255,.06);cursor:default}
+.select select:disabled + .select-chev{color:var(--text-3)}
 @media (pointer:coarse){.select select{height:44px}}
 @media (max-width:359px){.field .sym{display:none}}
 /* A piece of the desk with the lights on: the banners are glass and need colour behind them.
@@ -276,7 +284,7 @@ section:focus{outline:none}
 .closing h2{margin-top:16px}
 .closing .lead{margin-top:8px}
 .closing .capsule{margin-top:28px}
-.req{margin-top:16px;color:var(--text-3);text-wrap:balance}
+.req{margin-top:16px;color:var(--text-2);text-wrap:balance}
 
 .footer{font-size:14px;line-height:1.45}
 .footer-row{display:flex;flex-wrap:wrap;justify-content:space-between;gap:8px 24px;
@@ -317,7 +325,8 @@ section:focus{outline:none}
 @media (min-width:900px){
   .mb-link{display:inline-flex}
   .clock-date{display:inline}
-  .hero{--pop-room:0px;display:flex;align-items:flex-start}
+  /* capped, so on tall screens the first sheet peeks in */
+  .hero{--pop-room:0px;display:flex;align-items:flex-start;min-height:clamp(700px,100vh,880px);min-height:clamp(700px,100svh,880px)}
   .hero > .wrap{display:flex;align-items:center;min-height:min(100svh - var(--bar-h) - 56px,720px)}
   .hero-text{max-width:46%}
   .hero-text .lead{margin-top:24px}

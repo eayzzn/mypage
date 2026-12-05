@@ -8,6 +8,7 @@
 
   const DICT = {
     de: {
+      skip: 'Zum Inhalt springen',
       // menu bar
       nav_menubar: 'Menüleiste',
       nav_popup: 'Popup',
@@ -77,6 +78,7 @@
       privacy: 'Datenschutz',
     },
     en: {
+      skip: 'Skip to content',
       // menu bar
       nav_menubar: 'Menu Bar',
       nav_popup: 'Popup',
@@ -198,23 +200,37 @@
     if (!next && hadFocus) tray.focus();   // closing must not drop keyboard focus
   }
 
-  // Centre the popup under the tray icon, keep it 8 px inside the page edge, point the arrow at the icon.
+  // Centre the popup under the tray icon, keep it inside the content column, point the arrow at the icon.
   const heroWrap = hero.querySelector('.wrap');
+  let placed = '', popH = '';
   function place() {
-    const wrap = heroWrap.getBoundingClientRect(), t = tray.getBoundingClientRect();
-    const width = pop.el.offsetWidth;
-    const margin = Math.max(0, Math.min(8, (wrap.width - width) / 2));   // the popup is a fixed 320 wide
+    const wrap = heroWrap.getBoundingClientRect(), t = tray.getBoundingClientRect(), cs = getComputedStyle(heroWrap);
+    const width = pop.el.offsetWidth;   // the popup is a fixed 320 wide
+    let lo = wrap.left + parseFloat(cs.paddingLeft), hi = wrap.right - parseFloat(cs.paddingRight);
+    if (hi - lo < width) {
+      // content column narrower than the popup: 8 px inside the page edge, centred below 336 px
+      const margin = Math.max(0, Math.min(8, (wrap.width - width) / 2));
+      lo = wrap.left + margin; hi = wrap.right - margin;
+    }
     const centre = t.left + t.width / 2;
-    const left = Math.min(Math.max(Math.round(centre - width / 2), Math.ceil(wrap.left + margin)), Math.floor(wrap.right - margin - width));
-    host.style.left = left - hero.getBoundingClientRect().left + 'px';
-    pop.setArrowX(centre - left);
-    hero.style.setProperty('--pop-h', pop.el.offsetHeight + 'px');   // room above the text on narrow screens
+    const left = Math.min(Math.max(Math.round(centre - width / 2), Math.ceil(lo)), Math.floor(hi - width));
+    const key = left + ' ' + centre + ' ' + hero.getBoundingClientRect().left;
+    if (key !== placed) {
+      placed = key;
+      host.style.left = left - hero.getBoundingClientRect().left + 'px';
+      pop.setArrowX(centre - left);
+    }
+    const h = pop.el.offsetHeight + 'px';
+    if (h !== popH) hero.style.setProperty('--pop-h', popH = h);   // room above the text on narrow screens
   }
-  addEventListener('resize', place);
-  document.addEventListener('bk-lang', place);
-  if (document.fonts && document.fonts.ready) document.fonts.ready.then(place);
+  // one run per frame, however many events ask for it
+  let placing = false;
+  const schedulePlace = () => { if (!placing) { placing = true; requestAnimationFrame(() => { placing = false; place(); }); } };
+  addEventListener('resize', schedulePlace);
+  document.addEventListener('bk-lang', schedulePlace);
+  if (document.fonts && document.fonts.ready) document.fonts.ready.then(schedulePlace);
   // the clock changes width every now and then, which moves the tray
-  if (window.ResizeObserver) { const ro = new ResizeObserver(place); ro.observe($('.mb-status')); ro.observe(pop.el); }
+  if (window.ResizeObserver) { const ro = new ResizeObserver(schedulePlace); ro.observe($('.mb-status')); ro.observe(pop.el); }
   place();
 
   // In view while a good part of the popup shows below the menu bar.
@@ -258,27 +274,40 @@
       r.tabIndex = on ? 0 : -1;
     }
   }
+  // A scenario shows in the popup, so it opens if it is closed.
+  function pickScenario(name) {
+    BK.scenario(name);
+    if (!pop.isOpen()) { if (popupInView()) setOpen(true); else openPopup(); }
+  }
   scenarios.addEventListener('click', e => {
     const r = e.target.closest('[role="radio"]');
-    if (r) BK.scenario(r.dataset.scenario);
+    if (r) pickScenario(r.dataset.scenario);
   });
   scenarios.addEventListener('keydown', e => {
     const step = { ArrowRight: 1, ArrowDown: 1, ArrowLeft: -1, ArrowUp: -1 }[e.key];
-    if (!step) return;
+    if (!step || e.altKey || e.metaKey || e.ctrlKey) return;
     e.preventDefault();
     const i = radios.findIndex(r => r.getAttribute('aria-checked') === 'true');
     const next = radios[(i + step + radios.length) % radios.length];
-    BK.scenario(next.dataset.scenario);
+    pickScenario(next.dataset.scenario);
     next.focus();
   });
   BK.store.subscribe(drawScenario);
   drawScenario();
 
   /* ---------- live values: only while someone can see them move ---------- */
-  let heroVisible = true;
-  if (window.IntersectionObserver) new IntersectionObserver(es => { heroVisible = es[es.length - 1].isIntersecting; }).observe(hero);
+  // the popup itself, or the tile grid of the Popup section
+  let heroVisible = true, gridVisible = false;
+  const grid = $('#popup .tile-grid');
+  if (window.IntersectionObserver) {
+    const seen = new IntersectionObserver(es => {
+      for (const e of es) { if (e.target === hero) heroVisible = e.isIntersecting; else gridVisible = e.isIntersecting; }
+    });
+    seen.observe(hero);
+    seen.observe(grid);
+  }
   setInterval(() => {
-    if (!pop.isOpen() || !heroVisible || document.hidden || BK.reduced.matches) return;
+    if (!pop.isOpen() || !(heroVisible || gridVisible) || document.hidden || BK.reduced.matches) return;
     BK.store.set(L.tick(BK.store.get(), Math.random));
   }, 2500);
 
@@ -317,25 +346,29 @@
   }
 
   // Four example status lines from fixed states; the one the popup shows right now is marked.
-  const EXAMPLES = [
-    { source: 'battery', level: 64, limit: 80, toEmptyMin: 410 },
-    { source: 'charging', level: 45, limit: 80, toFullMin: 42 },
-    { source: 'plugged', level: 80, limit: 80 },
-    { source: 'plugged', level: 100, limit: 100 },
-  ].map(s => L.status(Object.assign({ mode: 'automatic' }, s)));
+  // The held-at example uses the current limit, so the marked line reads like the popup (80 while the limit is off).
+  const examples = limit => {
+    const held = limit < 100 ? limit : 80;
+    return [
+      { source: 'battery', level: 64, limit: 80, toEmptyMin: 410 },
+      { source: 'charging', level: 45, limit: 80, toFullMin: 42 },
+      { source: 'plugged', level: held, limit: held },
+      { source: 'plugged', level: 100, limit: 100 },
+    ].map(s => L.status(Object.assign({ mode: 'automatic' }, s)));
+  };
   // On battery and while charging the line has one form; plugged in it depends on the detail.
   const statusKind = st => (st.powerState === 'pluggedIn' ? st.detail.kind : st.powerState);
-  $('#demo-popup').innerHTML = '<ul class="status-list">' + EXAMPLES.map(st => {
+  $('#demo-popup').innerHTML = '<ul class="status-list">' + examples(BK.store.get().limit).map(st => {
     const sym = L.accentSymbol(st.accent), tint = L.accentTint(st.accent);
     return '<li>' + (sym ? `<span class="status-sym"${tint ? ` style="color:${tint}"` : ''} aria-hidden="true">${BK.icon(sym)}</span>` : '') +
       '<span class="status-text"></span></li>';
   }).join('') + '</ul>';
   const statusItems = all('.status-list li');
   function drawStatus() {
-    const now = statusKind(L.status(BK.store.get()));
+    const s = BK.store.get(), now = statusKind(L.status(s)), ex = examples(s.limit);
     statusItems.forEach((li, i) => {
-      li.querySelector('.status-text').textContent = L.statusLine(EXAMPLES[i], BK.lang);
-      if (statusKind(EXAMPLES[i]) === now) li.setAttribute('aria-current', 'true'); else li.removeAttribute('aria-current');
+      li.querySelector('.status-text').textContent = L.statusLine(ex[i], BK.lang);
+      if (statusKind(ex[i]) === now) li.setAttribute('aria-current', 'true'); else li.removeAttribute('aria-current');
     });
   }
 
@@ -352,12 +385,20 @@
     `<span class="select-chev" aria-hidden="true">${BK.icon('chevrons')}</span></span>`;
   const warnAt = $('#warn-at');
   warnAt.addEventListener('change', () => BK.store.set({ lowThreshold: +warnAt.value }));
-  function drawThreshold() {
-    for (const o of warnAt.options) o.textContent = L.percent(+o.value, BK.lang);
-    warnAt.value = String(BK.store.get().lowThreshold);
-  }
+  const drawThresholdText = () => { for (const o of warnAt.options) o.textContent = L.percent(+o.value, BK.lang); };
   $('#demo-notifications').innerHTML = '<div class="note-desk"><div class="note-slot"></div><div class="note-slot"></div><div class="note-slot"></div></div>';
-  all('.note-slot').forEach((slot, i) => BK.banner(slot, ['low', 'critical', 'limit'][i]));
+  const slots = all('.note-slot');
+  slots.forEach((slot, i) => BK.banner(slot, ['low', 'critical', 'limit'][i]));
+  // Like the app: no low or critical warning while "Low battery" is off, no done message while its switch is off,
+  // and at a threshold of 10 only the critical one (BatteryAlert.swift).
+  function drawThreshold() {
+    const s = BK.store.get();
+    if (warnAt.value !== String(s.lowThreshold)) warnAt.value = String(s.lowThreshold);
+    if (warnAt.disabled !== !s.notifyLow) warnAt.disabled = !s.notifyLow;
+    slots[0].hidden = !s.notifyLow || s.lowThreshold === 10;
+    slots[1].hidden = !s.notifyLow;
+    slots[2].hidden = !s.notifyDone;
+  }
 
   // Settings: the window stands on the desk and writes to the same store as everything above.
   BK.settings($('#demo-settings'));
@@ -365,10 +406,10 @@
   BK.store.subscribe((s, changed) => {
     drawTiles();
     drawStatus();
-    if (changed.includes('lowThreshold')) drawThreshold();
+    if (['lowThreshold', 'notifyLow', 'notifyDone'].some(k => changed.includes(k))) drawThreshold();
     if (changed.includes('iconStyle') || changed.includes('chargeAnim')) for (const g of stateGlyphs) g.set(iconSettings(s));
   });
-  const drawSections = () => { drawAppText(); drawTiles(); drawStatus(); drawThreshold(); };
+  const drawSections = () => { drawAppText(); drawTiles(); drawStatus(); drawThresholdText(); drawThreshold(); };
   document.addEventListener('bk-lang', drawSections);
   drawSections();
 

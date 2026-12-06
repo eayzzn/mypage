@@ -12,170 +12,129 @@
 <meta property="og:title" content="Bettery – Dein Akku. In deiner Menüleiste.">
 <meta property="og:description" content="Bettery zeigt Ladestand, Verbrauch, Zustand und Ladelimit direkt in der Menüleiste deines Macs. Mit Energiemodus-Wechsel und Mitteilungen. Bald verfügbar für macOS.">
 <link rel="icon" href="favicon.svg" type="image/svg+xml">
-<link rel="stylesheet" href="site.css?v=4">
-<!-- Without scripts there is no popup: hide its controls and the room it would take, and give the bar its surface. -->
-<noscript><style>.needs-js{display:none!important}.menubar::before{opacity:1}@media (max-width:899px){.hero{--pop-room:24px}}</style></noscript>
+<link rel="stylesheet" href="site.css?v=5">
+<!-- Without scripts there is no popup and no demo: hide their hosts. -->
+<noscript><style>.needs-js{display:none!important}</style></noscript>
 </head>
 <body>
 
 <a class="skip" href="#main" data-i18n="skip">Zum Inhalt springen</a>
-<header class="menubar">
-  <div class="wrap menubar-row">
-    <nav class="mb-menus" aria-label="Abschnitte" data-i18n-aria="nav_aria">
-      <a class="mb-item mb-app" href="#top">Bettery</a>
-      <a class="mb-item mb-link" href="#menubar" data-i18n="nav_menubar">Menüleiste</a>
-      <a class="mb-item mb-link" href="#popup" data-i18n="nav_popup">Popup</a>
-      <a class="mb-item mb-link" href="#energy" data-i18n="nav_energy">Energiemodus</a>
-      <a class="mb-item mb-link" href="#notifications" data-i18n="nav_notifications">Mitteilungen</a>
-      <a class="mb-item mb-link" href="#settings" data-i18n="nav_settings">Einstellungen</a>
+<!-- The wallpaper: colour fields and three soft ridges that drift slowly. -->
+<div class="wall" aria-hidden="true"><i></i><i></i><i></i></div>
+
+<header class="top">
+  <div class="wrap top-row">
+    <a class="brand" href="#top"><img class="brand-icon" src="favicon.svg" width="40" height="40" alt=""><span>Bettery</span></a>
+    <nav class="top-nav" aria-label="Abschnitte" data-i18n-aria="nav_aria">
+      <a class="top-link" href="#features"><span class="top-sym" data-sym="sparkles" aria-hidden="true"></span><span data-i18n="nav_features">Funktionen</span></a>
     </nav>
-    <div class="mb-status needs-js">
-      <div class="lang" role="group" aria-label="Sprache" data-i18n-aria="lang_aria">
-        <button type="button" data-lang="de" aria-pressed="true">DE</button>
-        <button type="button" data-lang="en" aria-pressed="false">EN</button>
-      </div>
-      <button type="button" class="mb-item tray" id="tray" aria-expanded="false" aria-controls="hero-popup" data-i18n-aria="tray_aria" aria-label="Bettery-Popup öffnen oder schließen"><span class="tray-glyph" id="tray-glyph"></span></button>
-      <span class="clock" aria-hidden="true"><span class="clock-date" id="clock-date"></span><span id="clock-time"></span></span>
+    <div class="lang needs-js" role="group" aria-label="Sprache" data-i18n-aria="lang_aria">
+      <button type="button" data-lang="de" aria-pressed="true">DE</button>
+      <button type="button" data-lang="en" aria-pressed="false">EN</button>
     </div>
+    <p class="chip top-chip" data-i18n="soon_short">Bald verfügbar</p>
   </div>
 </header>
 
 <main id="main" tabindex="-1">
   <section class="hero" id="top" tabindex="-1">
-    <!-- First in the hero, so Tab goes from the tray straight into the popup. -->
-    <div class="hero-popup needs-js" id="hero-popup"></div>
     <div class="wrap">
-      <div class="hero-text">
-        <h1 data-i18n="h1">Dein Akku.<br>In deiner Menüleiste.</h1>
-        <p class="lead" data-i18n="lead">Bettery sitzt in der Menüleiste deines Macs und zeigt dir, was dein Akku gerade macht. Ein Klick auf das Symbol öffnet das Popup.</p>
-        <p class="capsule" data-i18n="soon">Bald verfügbar für macOS 26</p>
-        <div class="try needs-js">
-          <p class="try-label" id="try-label" data-i18n="try">Probier das Popup aus</p>
-          <div class="seg" id="scenarios" role="radiogroup" aria-labelledby="try-label">
-            <button type="button" role="radio" aria-checked="false" data-scenario="battery" data-i18n="sc_battery">Akkubetrieb</button>
-            <button type="button" role="radio" aria-checked="false" data-scenario="charging" data-i18n="sc_charging">Lädt</button>
-            <button type="button" role="radio" aria-checked="false" data-scenario="plugged" data-i18n="sc_plugged">Am Netzteil</button>
-            <button type="button" role="radio" aria-checked="false" data-scenario="low" data-i18n="sc_low">Fast leer</button>
-          </div>
-          <p class="small hint" data-i18n="hint">Alles im Popup lässt sich anklicken.</p>
-        </div>
+      <h1 data-i18n="h1">Dein Akku.<br>In deiner <mark>Menüleiste.</mark></h1>
+      <div class="hero-cta">
+        <p class="chip chip--large" data-i18n="soon">Bald verfügbar für macOS 26</p>
+        <p class="meta" data-i18n="req_short">Erfordert macOS 26 oder neuer</p>
       </div>
+      <!-- A Mac screen: the menu bar on top, the popup hanging from Bettery's icon. -->
+      <div class="screen lit needs-js" id="screen">
+        <div class="screen-bar">
+          <button type="button" class="tray" id="tray" aria-expanded="false" aria-controls="hero-popup" data-i18n-aria="tray_aria" aria-label="Bettery-Popup öffnen oder schließen"><span class="tray-glyph" id="tray-glyph"></span></button>
+          <span class="screen-sym" data-sym="wifi" aria-hidden="true"></span>
+          <span class="screen-sym" data-sym="controls" aria-hidden="true"></span>
+          <span class="clock" aria-hidden="true"><span class="clock-date" id="clock-date"></span><span id="clock-time"></span></span>
+        </div>
+        <div class="hero-popup" id="hero-popup"></div>
+      </div>
+      <p class="meta hint needs-js" data-i18n="hint">Das Popup ist live. Klick dich durch.</p>
     </div>
   </section>
 
-  <section class="section" id="menubar" tabindex="-1">
+  <section class="chapter" id="features" tabindex="-1">
     <div class="wrap">
-      <div class="sheet sheet--split">
-        <div class="sheet-text">
-          <h2 data-i18n="mb_h">Der Ladestand steht im Symbol.</h2>
-          <p data-i18n="mb_p">Die Zahl im Akku-Symbol ist dein Ladestand. Die Farbe sagt dir den Rest: Grün lädt, Gelb spart Strom, Rot heißt 20 % oder weniger.</p>
-        </div>
-        <div class="demo" id="demo-menubar"></div>
-        <div class="demo pickers" id="demo-pickers"></div>
-        <p class="small mb-tip" data-i18n="mb_tip">Apples eigenes Batteriesymbol blendest du in den Systemeinstellungen aus. Bettery bringt dich mit einem Klick dorthin.</p>
+      <div class="chapter-head">
+        <p class="eyebrow" data-i18n="mb_eyebrow">Menüleiste</p>
+        <h2 data-i18n="mb_h">Der Ladestand steht im Symbol.</h2>
+        <p class="sub" data-i18n="mb_p">Die Zahl ist dein Ladestand, die Farbe sagt den Rest: Grün lädt, Gelb spart Strom, Rot heißt 20&nbsp;% oder weniger.</p>
       </div>
+      <div class="stage lit needs-js" id="demo-menubar"></div>
     </div>
   </section>
 
-  <section class="section" id="popup" tabindex="-1">
+  <section class="chapter" id="popup" tabindex="-1">
     <div class="wrap">
-      <div class="sheet">
-        <div class="sheet-text">
-          <h2 data-i18n="pp_h">Sechs Werte. Live gemessen.</h2>
-          <p data-i18n="pp_p">Solange das Popup offen ist, liest Bettery alle 2,5 Sekunden neu aus. Ohne Terminal, ohne Systembericht.</p>
-        </div>
-        <ul class="tile-grid">
-          <li class="tile-card"><div class="tile-live"></div><p data-i18n="pp_t1">Im Akkubetrieb die Restlaufzeit. Am Netzteil zeigt diese Kachel die Ladeleistung oder das Netzteil.</p></li>
-          <li class="tile-card"><div class="tile-live"></div><p data-i18n="pp_t2">Was dein Mac gerade zieht, in Watt.</p></li>
-          <li class="tile-card"><div class="tile-live"></div><p data-i18n="pp_t3">Wie viel Kapazität dein Akku im Vergleich zu neu noch hat.</p></li>
-          <li class="tile-card"><div class="tile-live"></div><p data-i18n="pp_t4">Vollständige Ladezyklen seit dem ersten Tag.</p></li>
-          <li class="tile-card"><div class="tile-live"></div><p data-i18n="pp_t5">Direkt aus dem Akku gelesen.</p></li>
-          <li class="tile-card"><div class="tile-live"></div><p data-i18n="pp_t6">Bis wohin dein Mac lädt: 80 bis 100 %, in 5er-Schritten. Ein Klick auf die Kachel im Popup, und du stellst es mit − und + um.</p></li>
-        </ul>
-        <div class="status">
-          <h3 data-i18n="pp_status_h">Die Statuszeile sagt nur, was keine Kachel zeigt.</h3>
-          <div class="demo" id="demo-popup"></div>
-        </div>
-        <p class="small foot" data-i18n="pp_foot">Beispielwerte. Bettery zeigt die Werte deines Macs.</p>
+      <div class="chapter-head">
+        <p class="eyebrow" data-i18n="pp_eyebrow">Popup</p>
+        <h2 data-i18n="pp_h">Sechs Werte. Live gemessen.</h2>
+        <p class="sub" data-i18n="pp_p">Solange das Popup offen ist, liest Bettery alle 2,5&nbsp;Sekunden neu aus. Ohne Terminal, ohne Systembericht.</p>
       </div>
+      <ul class="tile-grid">
+        <li class="tile-card"><div class="tile-live"></div><p data-i18n="pp_t1">Restlaufzeit im Akkubetrieb, Ladeleistung am Netzteil.</p></li>
+        <li class="tile-card"><div class="tile-live"></div><p data-i18n="pp_t2">Was dein Mac gerade zieht, in Watt.</p></li>
+        <li class="tile-card"><div class="tile-live"></div><p data-i18n="pp_t3">Kapazität im Vergleich zu neu.</p></li>
+        <li class="tile-card"><div class="tile-live"></div><p data-i18n="pp_t4">Vollständige Ladezyklen seit dem ersten Tag.</p></li>
+        <li class="tile-card"><div class="tile-live"></div><p data-i18n="pp_t5">Direkt aus dem Akku gelesen.</p></li>
+        <li class="tile-card"><div class="tile-live"></div><p data-i18n="pp_t6">Bis wohin dein Mac lädt.</p></li>
+      </ul>
+      <p class="meta foot needs-js" data-i18n="pp_foot">Beispielwerte. Bettery zeigt die Werte deines Macs.</p>
     </div>
   </section>
 
-  <section class="section" id="energy" tabindex="-1">
+  <section class="chapter" id="more" tabindex="-1">
     <div class="wrap">
-      <div class="sheet sheet--split">
-        <div class="sheet-text">
-          <h2 data-i18n="en_h">Energiemodus wechseln. Ohne Systemeinstellungen.</h2>
-          <p data-i18n="en_p">Automatisch, Stromsparen oder Hohe Leistung: Ein Klick im Popup genügt. Hohe Leistung erscheint nur auf Macs, die den Modus unterstützen.</p>
-        </div>
-        <div class="demo energy-demo" id="demo-energy"></div>
-        <div class="tile-card note">
-          <span class="sym sym--orange" data-sym="lock" aria-hidden="true"></span>
-          <div>
-            <h3 data-i18n="en_note_h">Einmal einrichten, nie wieder Passwort.</h3>
-            <p data-i18n="en_note_p">Bettery fragt ein einziges Mal nach Administratorrechten und beschränkt sie auf die Befehle für den Energiemodus.</p>
-          </div>
-        </div>
+      <div class="chapter-head">
+        <h2 data-i18n="more_h">Mehr als Zahlen.</h2>
       </div>
+      <!-- Four tiles of one size. The pictures in them only show the app; the copy says the same in words. -->
+      <ul class="bento">
+        <li class="tile" id="energy" tabindex="-1">
+          <p class="tile-copy" data-i18n="b_energy"><strong>Energiemodus wechseln.</strong> Automatisch, Stromsparen oder Hohe Leistung, mit einem Klick im Popup.</p>
+          <div class="tile-art needs-js" id="demo-energy" aria-hidden="true" inert></div>
+        </li>
+        <li class="tile lit" id="notifications" tabindex="-1">
+          <p class="tile-copy" data-i18n="b_notify"><strong>Meldet sich, bevor es knapp wird.</strong> Bei niedrigem Akku, bei 10&nbsp;% noch einmal mit Ton, und wenn das Ladelimit erreicht ist.</p>
+          <div class="tile-art needs-js" id="demo-notifications" aria-hidden="true" inert></div>
+        </li>
+        <li class="tile lit" id="settings" tabindex="-1">
+          <p class="tile-copy" data-i18n="b_settings"><strong>Einstellungen aus Glas.</strong> Fünf Bereiche in einer Seitenleiste, oben immer dein Akkustand.</p>
+          <div class="tile-art needs-js" id="demo-settings" aria-hidden="true" inert></div>
+        </li>
+        <li class="tile" id="limit" tabindex="-1">
+          <p class="tile-copy" data-i18n="b_limit"><strong>Ladelimit setzen.</strong> Bis wohin dein Mac lädt: 80 bis 100&nbsp;%, in 5er-Schritten.</p>
+          <div class="tile-art needs-js" id="demo-limit" aria-hidden="true" inert></div>
+        </li>
+      </ul>
     </div>
   </section>
 
-  <section class="section" id="notifications" tabindex="-1">
+  <section class="chapter" id="details" tabindex="-1">
     <div class="wrap">
-      <div class="sheet sheet--split">
-        <div class="sheet-text">
-          <h2 data-i18n="no_h">Meldet sich, bevor es knapp wird.</h2>
-          <p data-i18n="no_p">Bettery warnt bei niedrigem Akku und sagt Bescheid, wenn das Ladelimit erreicht oder der Akku voll ist. Auf Wunsch auch auf dem Sperrbildschirm.</p>
-          <ul class="points">
-            <li data-i18n="no_l1">Die Schwelle wählst du selbst, von 10 bis 30 %.</li>
-            <li data-i18n="no_l2">Bei 10 % kommt eine zweite, dringende Warnung mit Ton.</li>
-            <li data-i18n="no_l3">Jede Meldung kommt pro Lade- oder Entladevorgang nur einmal.</li>
-          </ul>
-          <div class="demo field" id="demo-threshold"></div>
-        </div>
-        <div class="demo" id="demo-notifications"></div>
-      </div>
-    </div>
-  </section>
-
-  <section class="section" id="settings" tabindex="-1">
-    <div class="wrap">
-      <div class="sheet sheet--narrow">
-        <div class="sheet-text">
-          <h2 data-i18n="se_h">Einstellungen aus Glas.</h2>
-          <p data-i18n="se_p">Fünf Bereiche in einer Seitenleiste, oben immer dein Akkustand. Was du hier umstellst, ändert diese Seite.</p>
-        </div>
-      </div>
-      <!-- The settings window stands on the desk itself, not inside a sheet. -->
-      <div class="demo" id="demo-settings"></div>
-    </div>
-  </section>
-
-  <section class="section" id="more" tabindex="-1">
-    <div class="wrap">
-      <div class="sheet">
-        <div class="sheet-text">
-          <h2 data-i18n="sm_h">Und die kleinen Dinge.</h2>
-        </div>
-        <ul class="extras">
-          <li><span class="sym sym--green" data-sym="loginarrow" aria-hidden="true"></span><h3 data-i18n="sm1_h">Startet mit deinem Mac</h3><p data-i18n="sm1_p">Bei der Anmeldung öffnen: einmal einschalten und vergessen.</p></li>
-          <li><span class="sym sym--blue" data-sym="globe" aria-hidden="true"></span><h3 data-i18n="sm2_h">Deutsch und Englisch</h3><p data-i18n="sm2_p">Umschaltbar in den Einstellungen.</p></li>
-          <li><span class="sym sym--gray" data-sym="dock" aria-hidden="true"></span><h3 data-i18n="sm3_h">Kein Dock-Icon</h3><p data-i18n="sm3_p">Bettery bleibt in der Menüleiste und nimmt im Dock keinen Platz weg.</p></li>
-          <li><span class="sym sym--purple" data-sym="sparkles" aria-hidden="true"></span><h3 data-i18n="sm4_h">In fünf Schritten eingerichtet</h3><p data-i18n="sm4_p">Ein kurzes Onboarding beim ersten Start, danach läuft alles.</p></li>
-          <li><span class="sym sym--orange" data-sym="pin" aria-hidden="true"></span><h3 data-i18n="sm5_h">Bleibt offen, wenn du willst</h3><p data-i18n="sm5_p">Esc oder ein Klick daneben schließt das Popup. Auf Wunsch bleibt es stehen.</p></li>
-          <li><span class="sym sym--teal" data-sym="layers" aria-hidden="true"></span><h3 data-i18n="sm6_h">Drei Popup-Stile</h3><p data-i18n="sm6_p">Glas, Klar oder Klassisch ohne Transparenz.</p></li>
-        </ul>
-      </div>
+      <h2 class="vh" data-i18n="sm_h">Und die kleinen Dinge.</h2>
+      <ul class="icons">
+        <li><span class="sym" data-sym="loginarrow" aria-hidden="true"></span><h3 data-i18n="sm1_h">Startet mit deinem Mac</h3></li>
+        <li><span class="sym" data-sym="globe" aria-hidden="true"></span><h3 data-i18n="sm2_h">Deutsch und Englisch</h3></li>
+        <li><span class="sym" data-sym="dock" aria-hidden="true"></span><h3 data-i18n="sm3_h">Kein Dock-Icon</h3></li>
+        <li><span class="sym" data-sym="sparkles" aria-hidden="true"></span><h3 data-i18n="sm4_h">In fünf Schritten eingerichtet</h3></li>
+        <li><span class="sym" data-sym="pin" aria-hidden="true"></span><h3 data-i18n="sm5_h">Bleibt offen, wenn du willst</h3></li>
+        <li><span class="sym" data-sym="layers" aria-hidden="true"></span><h3 data-i18n="sm6_h">Drei Popup-Stile</h3></li>
+        <li><span class="sym" data-sym="lock" aria-hidden="true"></span><h3 data-i18n="sm7_h">Passwort nur einmal nötig</h3></li>
+        <li><span class="sym" data-sym="menubar" aria-hidden="true"></span><h3 data-i18n="sm8_h">Gebaut für macOS 26</h3></li>
+      </ul>
     </div>
   </section>
 
   <section class="closing" id="get" tabindex="-1">
     <div class="wrap">
-      <div class="closing-glyph needs-js" id="end-glyph"></div>
-      <h2>Bettery</h2>
-      <p class="lead" data-i18n="end_tag">Dein Akku. In deiner Menüleiste.</p>
-      <p class="capsule" data-i18n="soon">Bald verfügbar für macOS 26</p>
-      <p class="small req" data-i18n="req">Erfordert macOS 26 oder neuer. Das Ladelimit erfordert macOS 26.4.</p>
+      <p class="chip chip--large" data-i18n="soon">Bald verfügbar für macOS 26</p>
+      <p class="meta req" data-i18n="req">Erfordert macOS 26 oder neuer. Das Ladelimit erfordert macOS 26.4.</p>
     </div>
   </section>
 </main>
@@ -185,12 +144,13 @@
     <p data-i18n="by">Ein Projekt von <a href="../">eayzzn</a></p>
     <nav class="footer-links" aria-label="Rechtliches" data-i18n-aria="legal_aria"><a href="../impressum.html" data-i18n="imprint">Impressum</a><a href="../datenschutz.html" data-i18n="privacy">Datenschutz</a></nav>
   </div>
+  <p class="wordmark" aria-hidden="true">Bettery</p>
 </footer>
 
-<script src="logic.js?v=4"></script>
-<script src="kit.js?v=4"></script>
-<script src="popup.js?v=4"></script>
-<script src="settings.js?v=4"></script>
-<script src="site.js?v=4"></script>
+<script src="logic.js?v=5"></script>
+<script src="kit.js?v=5"></script>
+<script src="popup.js?v=5"></script>
+<script src="settings.js?v=5"></script>
+<script src="site.js?v=5"></script>
 </body>
 </html>

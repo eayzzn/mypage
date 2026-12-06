@@ -78,6 +78,10 @@
     dock: '<rect x="2.6" y="4" width="18.8" height="16" rx="2.8" fill="none" stroke="currentColor" stroke-width="1.7"/><rect x="5.6" y="15" width="12.8" height="2.6" rx="1.3" fill="currentColor"/>',
     layers: '<path fill="currentColor" stroke="currentColor" stroke-width="1.2" stroke-linejoin="round" d="M12 3.4l7.8 4.2-7.8 4.2-7.8-4.2z"/><path d="M4.2 12l7.8 4.2 7.8-4.2M4.2 16.2l7.8 4.2 7.8-4.2" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/>',
     chevrons: '<path d="M8 9.2l4-3.8 4 3.8M8 14.8l4 3.8 4-3.8" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"/>',
+    // the neighbours of Bettery's icon in the page's menu bar: wifi and switch.2 (Control Centre)
+    wifi: '<g fill="none" stroke="currentColor" stroke-width="2.3" stroke-linecap="round"><path d="M3 9.7a12.8 12.8 0 0 1 18 0"/><path d="M6.3 13.2a8.1 8.1 0 0 1 11.4 0"/><path d="M9.5 16.6a3.6 3.6 0 0 1 5 0"/></g><circle cx="12" cy="19.5" r="1.35" fill="currentColor"/>',
+    controls: '<rect x="2.6" y="4.2" width="18.8" height="7" rx="3.5" fill="currentColor"/><circle cx="17.9" cy="7.7" r="2.1" fill="#000" fill-opacity=".55"/>' +
+      '<rect x="3.45" y="13.65" width="17.1" height="5.3" rx="2.65" fill="none" stroke="currentColor" stroke-width="1.7"/><circle cx="6.1" cy="16.3" r="1.5" fill="currentColor"/>',
   };
   // masks used by symbols (knocked-out check in checkmark.circle.fill)
   const MASKS = '<mask id="bk-mask-checkcircle" maskUnits="userSpaceOnUse" x="0" y="0" width="24" height="24">' +
